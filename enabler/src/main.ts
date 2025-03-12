@@ -1,3 +1,3 @@
-import { MockPaymentEnabler } from './payment-enabler/payment-enabler-mock';
+import { CybersourcePaymentEnabler } from './payment-enabler/cybersource-payment-enabler.ts';
 
-export { MockPaymentEnabler as Enabler };
+export { CybersourcePaymentEnabler as Enabler };

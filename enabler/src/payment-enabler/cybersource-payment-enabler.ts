@@ -1,7 +1,7 @@
 import { CardBuilder } from "../components/payment-methods/card/card";
 import { InvoiceBuilder } from "../components/payment-methods/invoice/invoice";
 import { PurchaseOrderBuilder } from "../components/payment-methods/purchase-order/purchase-order";
-import { FakeSdk } from "../fake-sdk";
+import { CybersourcePaymentSDK } from "../cybersource-payment-s-d-k.ts";
 import {
   DropinType,
   EnablerOptions,
@@ -19,7 +19,7 @@ declare global {
 }
 
 export type BaseOptions = {
-  sdk: FakeSdk;
+  sdk: CybersourcePaymentSDK;
   processorUrl: string;
   sessionId: string;
   environment: string;
@@ -28,11 +28,11 @@ export type BaseOptions = {
   onError: (error?: any) => void;
 };
 
-export class MockPaymentEnabler implements PaymentEnabler {
+export class CybersourcePaymentEnabler implements PaymentEnabler {
   setupData: Promise<{ baseOptions: BaseOptions }>;
 
   constructor(options: EnablerOptions) {
-    this.setupData = MockPaymentEnabler._Setup(options);
+    this.setupData = CybersourcePaymentEnabler._Setup(options);
   }
 
   private static _Setup = async (
@@ -54,7 +54,7 @@ export class MockPaymentEnabler implements PaymentEnabler {
 
     return Promise.resolve({
       baseOptions: {
-        sdk: new FakeSdk(sdkOptions),
+        sdk: new CybersourcePaymentSDK(sdkOptions),
         processorUrl: options.processorUrl,
         sessionId: options.sessionId,
         environment: sdkOptions.environment,

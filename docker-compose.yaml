@@ -1,4 +1,5 @@
 version: "3.8"
+name: 'connect-payment-integration-cybersource'
 
 services:
   jwt-server:

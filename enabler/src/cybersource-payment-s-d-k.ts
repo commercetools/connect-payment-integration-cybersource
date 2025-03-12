@@ -1,17 +1,17 @@
 
 /**
- * Represents a fake SDK.
+ * Represents a CybersourcePaymentSDK SDK.
  */
-export class FakeSdk {
+export class CybersourcePaymentSDK {
   private environment: string;
 
   /**
-   * Creates an instance of FakeSdk.
+   * Creates an instance of CybersourcePaymentSDK.
    * @param environment - The environment for the SDK.
    */
   constructor({ environment }) {
     this.environment = environment;
-    console.log('FakeSdk constructor', this.environment);
+    console.log('CybersourcePaymentSDK constructor', this.environment);
   }
 
   /**
@@ -19,6 +19,6 @@ export class FakeSdk {
    * @param opts - The options for initializing the SDK.
    */
   init(opts: any) {
-    console.log('FakeSdk init', opts);
+    console.log('CybersourcePaymentSDK init', opts);
   }
 }

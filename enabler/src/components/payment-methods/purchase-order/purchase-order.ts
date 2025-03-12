@@ -11,8 +11,8 @@ import buttonStyles from "../../../style/button.module.scss";
 import {
   PaymentOutcome,
   PaymentRequestSchemaDTO,
-} from "../../../dtos/mock-payment.dto";
-import { BaseOptions } from "../../../payment-enabler/payment-enabler-mock";
+} from "../../../dtos/cybersource-payment.dto.ts";
+import { BaseOptions } from "../../../payment-enabler/cybersource-payment-enabler.ts";
 
 export class PurchaseOrderBuilder implements PaymentComponentBuilder {
   public componentHasSubmit = true;

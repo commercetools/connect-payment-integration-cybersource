@@ -9,8 +9,8 @@ import inputFieldStyles from '../../../style/inputField.module.scss';
 import styles from '../../../style/style.module.scss';
 import { BaseComponent } from "../../base";
 import {addFormFieldsEventListeners, fieldIds, getCardBrand, getInput, validateAllFields} from './utils';
-import {PaymentOutcome, PaymentRequestSchemaDTO} from "../../../dtos/mock-payment.dto.ts";
-import { BaseOptions } from "../../../payment-enabler/payment-enabler-mock.ts";
+import {PaymentOutcome, PaymentRequestSchemaDTO} from "../../../dtos/cybersource-payment.dto.ts";
+import { BaseOptions } from "../../../payment-enabler/cybersource-payment-enabler.ts";
 
 export class CardBuilder implements PaymentComponentBuilder {
   public componentHasSubmit = true
