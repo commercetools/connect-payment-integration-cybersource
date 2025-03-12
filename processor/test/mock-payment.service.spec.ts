@@ -8,12 +8,12 @@ import { mockGetCartResult } from './utils/mock-cart-data';
 import * as Config from '../src/config/config';
 import { CreatePaymentRequest, MockPaymentServiceOptions } from '../src/services/types/mock-payment.type';
 import { AbstractPaymentService } from '../src/services/abstract-payment.service';
-import { MockPaymentService } from '../src/services/mock-payment.service';
+import { CybersourcePaymentService } from '../src/services/cybersource-payment.service';
 import * as FastifyContext from '../src/libs/fastify/context/context';
 import * as StatusHandler from '@commercetools/connect-payments-sdk/dist/api/handlers/status.handler';
 
 import { HealthCheckResult } from '@commercetools/connect-payments-sdk';
-import { PaymentMethodType, PaymentOutcome } from '../src/dtos/mock-payment.dto';
+import { PaymentMethodType, PaymentOutcome } from '../src/dtos/cybersource-payment.dto';
 import { TransactionDraftDTO } from '../src/dtos/operations/transaction.dto';
 
 interface FlexibleConfig {
@@ -35,8 +35,8 @@ describe('mock-payment.service', () => {
     ctCartService: paymentSDK.ctCartService,
     ctPaymentService: paymentSDK.ctPaymentService,
   };
-  const paymentService: AbstractPaymentService = new MockPaymentService(opts);
-  const mockPaymentService: MockPaymentService = new MockPaymentService(opts);
+  const paymentService: AbstractPaymentService = new CybersourcePaymentService(opts);
+  const mockPaymentService: CybersourcePaymentService = new CybersourcePaymentService(opts);
   beforeEach(() => {
     jest.setTimeout(10000);
     jest.resetAllMocks();
@@ -78,7 +78,7 @@ describe('mock-payment.service', () => {
     };
 
     jest.spyOn(StatusHandler, 'healthCheckCommercetoolsPermissions').mockReturnValue(mockHealthCheckFunction);
-    const paymentService: AbstractPaymentService = new MockPaymentService(opts);
+    const paymentService: AbstractPaymentService = new CybersourcePaymentService(opts);
     const result: StatusResponse = await paymentService.status();
 
     expect(result?.status).toBeDefined();

@@ -1,6 +1,6 @@
-import { FakeSdk } from '../fake-sdk';
+import { CybersourcePaymentSDK } from '../cybersource-payment-s-d-k.ts';
 import { ComponentOptions, PaymentComponent, PaymentMethod, PaymentResult } from '../payment-enabler/payment-enabler';
-import { BaseOptions } from "../payment-enabler/payment-enabler-mock";
+import { BaseOptions } from "../payment-enabler/cybersource-payment-enabler.ts";
 
 export type ElementOptions = {
   paymentMethod: PaymentMethod;
@@ -13,7 +13,7 @@ export type ElementOptions = {
  */
 export abstract class BaseComponent implements PaymentComponent {
   protected paymentMethod: ElementOptions['paymentMethod'];
-  protected sdk: FakeSdk;
+  protected sdk: CybersourcePaymentSDK;
   protected processorUrl: BaseOptions['processorUrl'];
   protected sessionId: BaseOptions['sessionId'];
   protected environment: BaseOptions['environment'];

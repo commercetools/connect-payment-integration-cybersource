@@ -1,6 +1,6 @@
-# connect-payment-integration-template
+# connect-payment-integration-cybersource
 
-This repository provides a [connect](https://docs.commercetools.com/connect) template for payment integration connector. This boilerplate code acts as a starting point for integration with external payment service provider.
+This repository provides a [connect](https://docs.commercetools.com/connect) cybersource for payment integration connector. This boilerplate code acts as a starting point for integration with external payment service provider.
 
 ## Template Features
 
