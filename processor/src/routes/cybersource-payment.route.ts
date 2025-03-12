@@ -5,11 +5,11 @@ import {
   PaymentRequestSchemaDTO,
   PaymentResponseSchema,
   PaymentResponseSchemaDTO,
-} from '../dtos/mock-payment.dto';
-import { MockPaymentService } from '../services/mock-payment.service';
+} from '../dtos/cybersource-payment.dto';
+import { CybersourcePaymentService } from '../services/cybersource-payment.service';
 
 type PaymentRoutesOptions = {
-  paymentService: MockPaymentService;
+  paymentService: CybersourcePaymentService;
   sessionHeaderAuthHook: SessionHeaderAuthenticationHook;
 };
 

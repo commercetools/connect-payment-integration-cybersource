@@ -1,7 +1,7 @@
 import { paymentSDK } from '../payment-sdk';
-import { MockPaymentService } from '../services/mock-payment.service';
+import { CybersourcePaymentService } from '../services/cybersource-payment.service';
 
-const paymentService = new MockPaymentService({
+const paymentService = new CybersourcePaymentService({
   ctCartService: paymentSDK.ctCartService,
   ctPaymentService: paymentSDK.ctPaymentService,
 });
