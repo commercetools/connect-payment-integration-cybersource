@@ -39,3 +39,9 @@ deployAs:
         - key: CTP_CLIENT_SECRET
           description: commercetools client secret
           required: true
+        - key: CYBERSOURCE_SECRET_KEY
+          description: CyberSource Secret Key
+          required: true
+        - key: CYBERSOURCE_SHARED_SECRET
+          description: Cybersource shared secret key
+          required: true
