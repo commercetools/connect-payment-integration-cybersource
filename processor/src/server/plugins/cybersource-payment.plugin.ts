@@ -4,13 +4,14 @@ import { cybersourcePaymentRoutes } from '../../routes/cybersource-payment.route
 import { CybersourcePaymentService } from '../../services/cybersource-payment.service';
 
 export default async function (server: FastifyInstance) {
-  const mockPaymentService = new CybersourcePaymentService({
+  const cybersourcePaymentService = new CybersourcePaymentService({
     ctCartService: paymentSDK.ctCartService,
     ctPaymentService: paymentSDK.ctPaymentService,
   });
 
   await server.register(cybersourcePaymentRoutes, {
-    paymentService: mockPaymentService,
+    prefix: '/cybersource',
+    paymentService: cybersourcePaymentService,
     sessionHeaderAuthHook: paymentSDK.sessionHeaderAuthHookFn,
   });
 }
