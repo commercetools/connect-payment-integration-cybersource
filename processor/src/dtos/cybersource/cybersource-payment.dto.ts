@@ -75,6 +75,8 @@ export const PaymentResponseSchema = Type.Object({
 
 // Type exports
 export type ApiResponseHeadersDTO = Static<typeof ApiResponseHeadersSchema>;
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type ApiResponseDTO<T> = Static<typeof ApiResponseSchema>;
 export type ErrorResponseDTO = Static<typeof ErrorResponseSchema>;
 export type PaymentResourceDTO = Static<typeof PaymentResourceSchema>;
