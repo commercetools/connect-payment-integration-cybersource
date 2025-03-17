@@ -45,3 +45,10 @@ deployAs:
         - key: CYBERSOURCE_SHARED_SECRET
           description: Cybersource shared secret key
           required: true
+        - key: CYBERSOURCE_MERCHANT_ID
+          description: Cybersource merchant ID
+          required: true
+        - key: CYBERSOURCE_ENVIRONMENT
+          description: Cybersource environment
+          required: true
+          default: test
