@@ -1,8 +1,6 @@
-import axios, { AxiosInstance, AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
-import {
-    ApiResponseDTO,
-    ApiResponseHeadersDTO
-} from '../dtos/cybersource-payment.dto';
+import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
+import { ApiResponseDTO, ApiResponseHeadersDTO } from '../dtos/cybersource/cybersource-payment.dto';
+import crypto from 'crypto';
 
 export interface CybersourceConfig {
     merchantId: string;
@@ -13,7 +11,8 @@ export interface CybersourceConfig {
 interface CybersourceApiError {
     message?: string;
     code?: string;
-    [key: string]: any;
+
+    [key: string]: unknown;
 }
 
 export class CybersourceError extends Error {
@@ -21,7 +20,7 @@ export class CybersourceError extends Error {
         message: string,
         public statusCode?: number,
         public code?: string,
-        public details?: any
+        public details?: unknown,
     ) {
         super(message);
         this.name = 'CybersourceError';
@@ -38,9 +37,8 @@ export class CybersourceClient {
         this.merchantId = config.merchantId;
         this.sharedSecret = config.sharedSecret;
 
-        this.baseURL = config.environment === 'production'
-            ? 'https://api.cybersource.com/v2'
-            : 'https://apitest.cybersource.com/v2';
+        this.baseURL =
+            config.environment === 'production' ? 'https://api.cybersource.com/v2' : 'https://apitest.cybersource.com/v2';
 
         this.client = axios.create({
             baseURL: this.baseURL,
@@ -63,7 +61,7 @@ export class CybersourceClient {
             },
             (error) => {
                 return Promise.reject(new CybersourceError('Request configuration error', undefined, undefined, error));
-            }
+            },
         );
 
         // Add response interceptor for error handling
@@ -76,31 +74,62 @@ export class CybersourceClient {
                             error.response.data?.message || 'Cybersource API error',
                             error.response.status,
                             error.response.data?.code,
-                            error.response.data
-                        )
+                            error.response.data,
+                        ),
                     );
                 } else if (error.request) {
-                    return Promise.reject(
-                        new CybersourceError('No response received from Cybersource API')
-                    );
+                    return Promise.reject(new CybersourceError('No response received from Cybersource API'));
                 } else {
-                    return Promise.reject(
-                        new CybersourceError('Error setting up request', undefined, undefined, error)
-                    );
+                    return Promise.reject(new CybersourceError('Error setting up request', undefined, undefined, error));
                 }
-            }
+            },
         );
+    }
+
+    public async get<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponseDTO<T>> {
+        try {
+            const response = await this.client.get<T>(url, config);
+            return this.createApiResponse(response.status, response.headers, 'Success', response.data);
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
+    public async post<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<ApiResponseDTO<T>> {
+        try {
+            const response = await this.client.post<T>(url, data, config);
+            return this.createApiResponse(response.status, response.headers, 'Success', response.data);
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
+    public async put<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<ApiResponseDTO<T>> {
+        try {
+            const response = await this.client.put<T>(url, data, config);
+            return this.createApiResponse(response.status, response.headers, 'Success', response.data);
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
+    public async delete<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponseDTO<T>> {
+        try {
+            const response = await this.client.delete<T>(url, config);
+            return this.createApiResponse(response.status, response.headers, 'Success', response.data);
+        } catch (error) {
+            throw this.handleError(error);
+        }
     }
 
     private generateSignature(timestamp: string, method: string, path: string): string {
         const dataToSign = `${timestamp}${method}${path}`;
-        const crypto = require('crypto');
         const hmac = crypto.createHmac('sha256', this.sharedSecret);
         hmac.update(dataToSign);
         return hmac.digest('base64');
     }
 
-    private convertAxiosHeadersToApiHeaders(headers: any): ApiResponseHeadersDTO {
+    private convertAxiosHeadersToApiHeaders(headers: Record<string, unknown>): ApiResponseHeadersDTO {
         const apiHeaders: ApiResponseHeadersDTO = {};
         Object.entries(headers).forEach(([key, value]) => {
             apiHeaders[key] = Array.isArray(value) ? value : [value as string];
@@ -110,75 +139,19 @@ export class CybersourceClient {
 
     private createApiResponse<T>(
         status: number,
-        headers: any,
+        headers: Record<string, unknown>,
         message: string,
-        data: T
+        data: T,
     ): ApiResponseDTO<T> {
         return {
             statusCode: status,
             headers: this.convertAxiosHeadersToApiHeaders(headers),
             message,
-            data
+            data,
         };
     }
 
-    public async get<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponseDTO<T>> {
-        try {
-            const response = await this.client.get<T>(url, config);
-            return this.createApiResponse(
-                response.status,
-                response.headers,
-                'Success',
-                response.data
-            );
-        } catch (error) {
-            throw this.handleError(error);
-        }
-    }
-
-    public async post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<ApiResponseDTO<T>> {
-        try {
-            const response = await this.client.post<T>(url, data, config);
-            return this.createApiResponse(
-                response.status,
-                response.headers,
-                'Success',
-                response.data
-            );
-        } catch (error) {
-            throw this.handleError(error);
-        }
-    }
-
-    public async put<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<ApiResponseDTO<T>> {
-        try {
-            const response = await this.client.put<T>(url, data, config);
-            return this.createApiResponse(
-                response.status,
-                response.headers,
-                'Success',
-                response.data
-            );
-        } catch (error) {
-            throw this.handleError(error);
-        }
-    }
-
-    public async delete<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponseDTO<T>> {
-        try {
-            const response = await this.client.delete<T>(url, config);
-            return this.createApiResponse(
-                response.status,
-                response.headers,
-                'Success',
-                response.data
-            );
-        } catch (error) {
-            throw this.handleError(error);
-        }
-    }
-
-    private handleError(error: any): CybersourceError {
+    private handleError(error: unknown): CybersourceError {
         if (error instanceof CybersourceError) {
             return error;
         }
@@ -189,16 +162,11 @@ export class CybersourceClient {
                 axiosError.response?.data?.message || 'Cybersource API error',
                 axiosError.response?.status,
                 axiosError.response?.data?.code,
-                axiosError.response?.data
+                axiosError.response?.data,
             );
         }
 
-        return new CybersourceError(
-            'An unexpected error occurred',
-            undefined,
-            undefined,
-            error
-        );
+        return new CybersourceError('An unexpected error occurred', undefined, undefined, error);
     }
 }
 
@@ -206,5 +174,5 @@ export class CybersourceClient {
 export const cybersourceClient = new CybersourceClient({
     merchantId: process.env.CYBERSOURCE_MERCHANT_ID || '',
     sharedSecret: process.env.CYBERSOURCE_SHARED_SECRET || '',
-    environment: process.env.CYBERSOURCE_ENVIRONMENT || 'test'
+    environment: process.env.CYBERSOURCE_ENVIRONMENT || 'test',
 });

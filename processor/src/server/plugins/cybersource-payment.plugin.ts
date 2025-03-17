@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { paymentSDK } from '../../payment-sdk';
-import { paymentRoutes } from '../../routes/cybersource-payment.route';
+import { cybersourcePaymentRoutes } from '../../routes/cybersource-payment.route';
 import { CybersourcePaymentService } from '../../services/cybersource-payment.service';
 
 export default async function (server: FastifyInstance) {
@@ -9,7 +9,7 @@ export default async function (server: FastifyInstance) {
     ctPaymentService: paymentSDK.ctPaymentService,
   });
 
-  await server.register(paymentRoutes, {
+  await server.register(cybersourcePaymentRoutes, {
     paymentService: mockPaymentService,
     sessionHeaderAuthHook: paymentSDK.sessionHeaderAuthHookFn,
   });

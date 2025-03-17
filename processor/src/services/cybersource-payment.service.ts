@@ -1,9 +1,10 @@
 import {
-  statusHandler,
+  CommercetoolsCartService,
+  CommercetoolsPaymentService,
   healthCheckCommercetoolsPermissions,
-  ErrorRequiredField,
-  TransactionType,
+  statusHandler,
   TransactionState,
+  TransactionType,
 } from '@commercetools/connect-payments-sdk';
 import {
   CancelPaymentRequest,
@@ -21,16 +22,48 @@ import packageJSON from '../../package.json';
 import { AbstractPaymentService } from './abstract-payment.service';
 import { getConfig } from '../config/config';
 import { appLogger, paymentSDK } from '../payment-sdk';
-import { CreatePaymentRequest, MockPaymentServiceOptions } from './types/mock-payment.type';
-import { PaymentMethodType, PaymentOutcome, PaymentResponseSchemaDTO } from '../dtos/cybersource-payment.dto';
-import { getCartIdFromContext, getPaymentInterfaceFromContext } from '../libs/fastify/context/context';
 import { randomUUID } from 'crypto';
-import { launchpadPurchaseOrderCustomType } from '../custom-types/custom-types';
 import { TransactionDraftDTO, TransactionResponseDTO } from '../dtos/operations/transaction.dto';
+import { PaymentResponseDTO } from '../dtos/cybersource/cybersource-payment.dto';
+import { CybersourceClient } from '../config/cybersource.client';
+
+export type CybersourcePaymentServiceOptions = {
+  ctCartService: CommercetoolsCartService;
+  ctPaymentService: CommercetoolsPaymentService;
+  cybersourceClient?: CybersourceClient;
+};
 
 export class CybersourcePaymentService extends AbstractPaymentService {
-  constructor(opts: MockPaymentServiceOptions) {
+  private readonly cybersourceClient: CybersourceClient;
+
+  constructor(opts: CybersourcePaymentServiceOptions) {
     super(opts.ctCartService, opts.ctPaymentService);
+    this.cybersourceClient =
+      opts.cybersourceClient ||
+      new CybersourceClient({
+        merchantId: getConfig().cybersourceMerchantId || '',
+        sharedSecret: getConfig().cybersourceSharedSecret || '',
+        environment: getConfig().cyberSourceEnvironment || 'test',
+      });
+  }
+
+  /**
+   * Get payment options from Cybersource
+   *
+   * @returns Promise with payment options data
+   */
+  public async getPaymentOptions(): Promise<PaymentResponseDTO> {
+    try {
+      const response = await this.cybersourceClient.get<PaymentResponseDTO>('/payments');
+      return response.data;
+    } catch (error: unknown) {
+      appLogger.error(
+        { error: error instanceof Error ? error.message : 'Unknown error' },
+        'Failed to fetch payment options',
+      );
+      //TODO:: Add real error handling
+      throw new Error('Unable to fetch payment options from Cybersource');
+    }
   }
 
   /**
@@ -44,8 +77,8 @@ export class CybersourcePaymentService extends AbstractPaymentService {
   public async config(): Promise<ConfigResponse> {
     const config = getConfig();
     return {
-      clientKey: config.mockClientKey,
-      environment: config.mockEnvironment,
+      clientKey: config.cybersourceSecretKey,
+      environment: config.cyberSourceEnvironment,
     };
   }
 
@@ -53,13 +86,14 @@ export class CybersourcePaymentService extends AbstractPaymentService {
    * Get status
    *
    * @remarks
-   * Implementation to provide mocking status of external systems
+   * Implementation to provide status of external systems and configuration validation
    *
-   * @returns Promise with mocking data containing a list of status from different external systems
+   * @returns Promise with status data containing a list of status from different external systems
    */
   public async status(): Promise<StatusResponse> {
+    const config = getConfig();
     const handler = await statusHandler({
-      timeout: getConfig().healthCheckTimeout,
+      timeout: config.healthCheckTimeout,
       log: appLogger,
       checks: [
         healthCheckCommercetoolsPermissions({
@@ -73,36 +107,62 @@ export class CybersourcePaymentService extends AbstractPaymentService {
             'manage_types',
           ],
           ctAuthorizationService: paymentSDK.ctAuthorizationService,
-          projectKey: getConfig().projectKey,
+          projectKey: config.projectKey,
         }),
         async () => {
           try {
-            const paymentMethods = 'card';
+            const response = await this.cybersourceClient.get<PaymentResponseDTO>('/payments');
             return {
-              name: 'Mock Payment API',
+              name: 'Cybersource API Status',
               status: 'UP',
-              message: 'Mock api is working',
+              message: 'Cybersource API is accessible',
               details: {
-                paymentMethods,
+                paymentOptions: response.data.paymentOptions,
               },
             };
           } catch (e) {
             return {
-              name: 'Mock Payment API',
+              name: 'Cybersource API Status',
               status: 'DOWN',
-              message: 'The mock paymentAPI is down for some reason. Please check the logs for more details.',
+              message: 'Unable to connect to Cybersource API',
               details: {
-                // TODO do not expose the error
-                error: e,
+                error: e instanceof Error ? e.message : 'Unknown error',
               },
             };
           }
+        },
+        () => {
+          // Validate Cybersource configuration
+          const { cybersourceMerchantId, cybersourceSharedSecret, cyberSourceEnvironment } = config;
+          const hasRequiredConfig =
+            Boolean(cybersourceMerchantId) && Boolean(cybersourceSharedSecret) && Boolean(cyberSourceEnvironment);
+
+          return {
+            name: 'Cybersource Configuration Check',
+            status: hasRequiredConfig ? 'UP' : 'DOWN',
+            ...(hasRequiredConfig
+              ? {
+                  message: 'Cybersource configuration is complete',
+                }
+              : {
+                  message: 'Cybersource configuration is incomplete. Please check your environment variables.',
+                  details: {
+                    error: 'Missing required Cybersource configuration variables',
+                    missingFields: [
+                      !cybersourceMerchantId && 'CYBERSOURCE_MERCHANT_ID',
+                      !cybersourceSharedSecret && 'CYBERSOURCE_SHARED_SECRET',
+                      !cyberSourceEnvironment && 'CYBERSOURCE_ENVIRONMENT',
+                    ].filter(Boolean),
+                  },
+                }),
+          };
         },
       ],
       metadataFn: async () => ({
         name: packageJSON.name,
         description: packageJSON.description,
         '@commercetools/connect-payments-sdk': packageJSON.dependencies['@commercetools/connect-payments-sdk'],
+        axios: packageJSON.dependencies['axios'],
       }),
     })();
 
@@ -120,17 +180,7 @@ export class CybersourcePaymentService extends AbstractPaymentService {
   public async getSupportedPaymentComponents(): Promise<SupportedPaymentComponentsSchemaDTO> {
     return {
       dropins: [],
-      components: [
-        {
-          type: PaymentMethodType.CARD,
-        },
-        {
-          type: PaymentMethodType.INVOICE,
-        },
-        {
-          type: PaymentMethodType.PURCHASE_ORDER,
-        },
-      ],
+      components: [],
     };
   }
 
@@ -182,66 +232,67 @@ export class CybersourcePaymentService extends AbstractPaymentService {
    * @param request - contains paymentType defined in composable commerce
    * @returns Promise with mocking data containing operation status and PSP reference
    */
-  public async createPayment(request: CreatePaymentRequest): Promise<PaymentResponseSchemaDTO> {
-    this.validatePaymentMethod(request);
-
-    const ctCart = await this.ctCartService.getCart({
-      id: getCartIdFromContext(),
-    });
-
-    const ctPayment = await this.ctPaymentService.createPayment({
-      amountPlanned: await this.ctCartService.getPaymentAmount({
-        cart: ctCart,
-      }),
-      paymentMethodInfo: {
-        paymentInterface: getPaymentInterfaceFromContext() || 'mock',
-      },
-      ...(ctCart.customerId && {
-        customer: {
-          typeId: 'customer',
-          id: ctCart.customerId,
-        },
-      }),
-      ...(!ctCart.customerId &&
-        ctCart.anonymousId && {
-          anonymousId: ctCart.anonymousId,
-        }),
-    });
-
-    await this.ctCartService.addPayment({
-      resource: {
-        id: ctCart.id,
-        version: ctCart.version,
-      },
-      paymentId: ctPayment.id,
-    });
-
-    const pspReference = randomUUID().toString();
-
-    const updatedPayment = await this.ctPaymentService.updatePayment({
-      id: ctPayment.id,
-      pspReference: pspReference,
-      paymentMethod: request.data.paymentMethod.type,
-      transaction: {
-        type: 'Authorization',
-        amount: ctPayment.amountPlanned,
-        interactionId: pspReference,
-        state: this.convertPaymentResultCode(request.data.paymentOutcome),
-      },
-      ...(request.data.paymentMethod.type === PaymentMethodType.PURCHASE_ORDER && {
-        customFields: {
-          typeKey: launchpadPurchaseOrderCustomType.key,
-          fields: {
-            [launchpadPurchaseOrderCustomType.purchaseOrderNumber]: request.data.paymentMethod.poNumber,
-            [launchpadPurchaseOrderCustomType.invoiceMemo]: request.data.paymentMethod.invoiceMemo,
-          },
-        },
-      }),
-    });
-
-    return {
-      paymentReference: updatedPayment.id,
-    };
+  public async createPayment() {
+    //TODO:: Add real types
+    // this.validatePaymentMethod(request);
+    //
+    // const ctCart = await this.ctCartService.getCart({
+    //   id: getCartIdFromContext(),
+    // });
+    //
+    // const ctPayment = await this.ctPaymentService.createPayment({
+    //   amountPlanned: await this.ctCartService.getPaymentAmount({
+    //     cart: ctCart,
+    //   }),
+    //   paymentMethodInfo: {
+    //     paymentInterface: getPaymentInterfaceFromContext() || 'mock',
+    //   },
+    //   ...(ctCart.customerId && {
+    //     customer: {
+    //       typeId: 'customer',
+    //       id: ctCart.customerId,
+    //     },
+    //   }),
+    //   ...(!ctCart.customerId &&
+    //     ctCart.anonymousId && {
+    //       anonymousId: ctCart.anonymousId,
+    //     }),
+    // });
+    //
+    // await this.ctCartService.addPayment({
+    //   resource: {
+    //     id: ctCart.id,
+    //     version: ctCart.version,
+    //   },
+    //   paymentId: ctPayment.id,
+    // });
+    //
+    // const pspReference = randomUUID().toString();
+    //
+    // const updatedPayment = await this.ctPaymentService.updatePayment({
+    //   id: ctPayment.id,
+    //   pspReference: pspReference,
+    //   paymentMethod: request.data.paymentMethod.type,
+    //   transaction: {
+    //     type: 'Authorization',
+    //     amount: ctPayment.amountPlanned,
+    //     interactionId: pspReference,
+    //     state: this.convertPaymentResultCode(request.data.paymentOutcome),
+    //   },
+    //   ...(request.data.paymentMethod.type === PaymentMethodType.PURCHASE_ORDER && {
+    //     customFields: {
+    //       typeKey: launchpadPurchaseOrderCustomType.key,
+    //       fields: {
+    //         [launchpadPurchaseOrderCustomType.purchaseOrderNumber]: request.data.paymentMethod.poNumber,
+    //         [launchpadPurchaseOrderCustomType.invoiceMemo]: request.data.paymentMethod.invoiceMemo,
+    //       },
+    //     },
+    //   }),
+    // });
+    //
+    // return {
+    //   paymentReference: updatedPayment.id,
+    // };
   }
 
   public async handleTransaction(transactionDraft: TransactionDraftDTO): Promise<TransactionResponseDTO> {
@@ -314,22 +365,24 @@ export class CybersourcePaymentService extends AbstractPaymentService {
     }
   }
 
-  private convertPaymentResultCode(resultCode: PaymentOutcome): string {
-    switch (resultCode) {
-      case PaymentOutcome.AUTHORIZED:
-        return 'Success';
-      case PaymentOutcome.REJECTED:
-        return 'Failure';
-      default:
-        return 'Initial';
-    }
+  private convertPaymentResultCode(): string {
+    // switch (resultCode) {
+    //   case PaymentOutcome.AUTHORIZED:
+    //     return 'Success';
+    //   case PaymentOutcome.REJECTED:
+    //     return 'Failure';
+    //   default:
+    //     return 'Initial';
+    // }
+    return 'Initial';
   }
 
-  private validatePaymentMethod(request: CreatePaymentRequest): void {
-    const { paymentMethod } = request.data;
-
-    if (paymentMethod.type === PaymentMethodType.PURCHASE_ORDER && !paymentMethod.poNumber) {
-      throw new ErrorRequiredField('poNumber');
-    }
+  //TODO:: Add real types
+  private validatePaymentMethod(): void {
+    // const { paymentMethod } = request.data;
+    //
+    // if (paymentMethod.type === PaymentMethodType.PURCHASE_ORDER && !paymentMethod.poNumber) {
+    //   throw new ErrorRequiredField('poNumber');
+    // }
   }
 }
