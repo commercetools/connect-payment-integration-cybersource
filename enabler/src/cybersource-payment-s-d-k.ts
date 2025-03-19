@@ -1,16 +1,19 @@
-
 /**
  * Represents a CybersourcePaymentSDK SDK.
  */
+export interface CybersourcePaymentSDKOptions {
+  environment: string;
+}
+
 export class CybersourcePaymentSDK {
-  private environment: string;
+  environment: string;
 
   /**
    * Creates an instance of CybersourcePaymentSDK.
-   * @param environment - The environment for the SDK.
+   * @param options - The options for initializing the SDK.
    */
-  constructor({ environment }) {
-    this.environment = environment;
+  constructor(options: CybersourcePaymentSDKOptions) {
+    this.environment = options.environment;
     console.log('CybersourcePaymentSDK constructor', this.environment);
   }
 
@@ -20,5 +23,279 @@ export class CybersourcePaymentSDK {
    */
   init(opts: any) {
     console.log('CybersourcePaymentSDK init', opts);
+  }
+
+  /**
+   * Retrieve supported payment components from the processor
+   * @param processorUrl The URL to the processor API
+   * @param sessionId The session ID for authentication
+   */
+  async getSupportedPaymentComponents(processorUrl: string, sessionId: string): Promise<{
+    dropins: Array<{ type: string }>;
+    components: Array<{ type: string; subtypes?: string[] }>;
+  }> {
+    try {
+      const response = await fetch(`${processorUrl}/operations/payment-components`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Session-Id': sessionId,
+        },
+      });
+
+      if (!response.ok) {
+        console.error(`Failed to fetch payment components: ${response.statusText}`);
+        throw new Error(`Failed to fetch payment components: ${response.statusText}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching payment components:', error);
+      // Return default components if fetch fails
+      return {
+        dropins: [{ type: 'embedded' }],
+        components: [{ type: 'card' }],
+      };
+    }
+  }
+
+  /**
+   * Create a payment session with Cybersource
+   * @param processorUrl The URL to the processor API
+   * @param sessionId The session ID for authentication
+   * @param returnUrl The return URL after payment completion
+   */
+  async createSession(processorUrl: string, sessionId: string, returnUrl?: string): Promise<{
+    sessionData: {
+      id: string;
+      context: string;
+    };
+    paymentReference: string;
+  }> {
+    try {
+      console.log('Creating session with:', {
+        processorUrl,
+        sessionId: sessionId ? `${sessionId.substr(0, 6)}...` : 'missing',
+        returnUrl,
+      });
+
+      const response = await fetch(`${processorUrl}/operations/sessions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Session-Id': sessionId,
+        },
+        body: JSON.stringify({
+          returnUrl,
+        }),
+      });
+
+      // Check if the response status is 401 (Unauthorized) - Session expired
+      if (response.status === 401) {
+        const responseData = await response.json();
+
+        // Create a detailed error with expiration information
+        const error = new Error(responseData.message || 'Session expired');
+        (error as any).status = 401;
+        (error as any).expiredAt = responseData.expiredAt;
+        (error as any).details = responseData;
+
+        console.error('Session expired:', responseData);
+        throw error;
+      }
+
+      // Check if the response status is 404 (Not Found) - Cart not found
+      if (response.status === 404) {
+        const responseData = await response.json();
+
+        // Create a detailed error with cart information
+        const error = new Error(responseData.message || 'Cart not found');
+        (error as any).status = 404;
+        (error as any).details = responseData;
+
+        console.error('Cart not found:', responseData);
+        throw error;
+      }
+
+      const responseText = await response.text();
+      console.log('Session response status:', response.status);
+
+      if (!response.ok) {
+        // Log more details about the error
+        console.error(`Failed to create payment session: ${response.status} ${response.statusText}`);
+        console.error('Response body:', responseText);
+
+        throw new Error(`Failed to create payment session: ${response.statusText}`);
+      }
+
+      // Parse the JSON response
+      let jsonResponse;
+      try {
+        jsonResponse = JSON.parse(responseText);
+      } catch (e) {
+        console.error('Failed to parse JSON response:', e);
+        throw new Error('Invalid response format from server');
+      }
+
+      return jsonResponse;
+    } catch (error) {
+      console.error('Error creating payment session:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Process a payment with Cybersource
+   * @param processorUrl The URL to the processor API
+   * @param sessionId The session ID for authentication
+   * @param paymentData The payment data including card details
+   */
+  async processPayment(
+    processorUrl: string,
+    sessionId: string,
+    paymentData: {
+      clientReferenceInformation: { code: string };
+      paymentInformation: {
+        card: {
+          number: string;
+          expirationMonth: string;
+          expirationYear: string;
+        }
+      };
+      orderInformation: {
+        amountDetails: { totalAmount: string; currency: string };
+        billTo: {
+          firstName: string;
+          lastName: string;
+          address1: string;
+          locality: string;
+          administrativeArea: string;
+          postalCode: string;
+          country: string;
+          email: string;
+          phoneNumber: string;
+        }
+      }
+    }
+  ): Promise<{
+    paymentReference: string;
+    transactionId: string;
+    status: string;
+  }> {
+    try {
+      const response = await fetch(`${processorUrl}/operations/payments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Session-Id': sessionId,
+        },
+        body: JSON.stringify(paymentData),
+      });
+
+      if (!response.ok) {
+        console.error(`Failed to process payment: ${response.statusText}`);
+        throw new Error(`Failed to process payment: ${response.statusText}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error processing payment:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Process a digital wallet payment with Cybersource
+   * @param processorUrl The URL to the processor API
+   * @param sessionId The session ID for authentication
+   * @param walletType The type of digital wallet ('apple-pay' or 'google-pay')
+   * @param tokenData The encrypted payment token from the wallet
+   * @param orderInformation Order and billing information
+   * @param clientReferenceInformation Reference information for the transaction
+   */
+  async processDigitalWalletPayment(
+    processorUrl: string,
+    sessionId: string,
+    walletType: 'apple-pay' | 'google-pay',
+    tokenData: string,
+    orderInformation: {
+      amountDetails: { totalAmount: string; currency: string };
+      billTo: {
+        firstName: string;
+        lastName: string;
+        address1: string;
+        locality: string;
+        administrativeArea: string;
+        postalCode: string;
+        country: string;
+        email: string;
+        phoneNumber: string;
+      }
+    },
+    clientReferenceInformation: { code: string }
+  ): Promise<{
+    paymentReference: string;
+    transactionId: string;
+    status: string;
+  }> {
+    try {
+      console.log(`Processing ${walletType} payment`, {
+        clientReference: clientReferenceInformation.code,
+        tokenPresent: !!tokenData,
+        amount: orderInformation.amountDetails.totalAmount,
+        currency: orderInformation.amountDetails.currency,
+      });
+
+      const paymentData = {
+        walletType,
+        tokenData,
+        orderInformation,
+        clientReferenceInformation,
+      };
+
+      const response = await fetch(`${processorUrl}/operations/digital-wallet-payments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Session-Id': sessionId,
+        },
+        body: JSON.stringify(paymentData),
+      });
+
+      if (!response.ok) {
+        console.error(`Failed to process ${walletType} payment: ${response.statusText}`);
+        throw new Error(`Failed to process ${walletType} payment: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      console.log(`${walletType} payment processed successfully:`, result);
+      return result;
+    } catch (error) {
+      console.error(`Error processing ${walletType} payment:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Check if the session is active
+   * @param processorUrl The URL to the processor API
+   * @param sessionId The session ID to check
+   */
+  async isSessionActive(processorUrl: string, sessionId: string): Promise<boolean> {
+    try {
+      // Make a lightweight call to the config endpoint to test authentication
+      const response = await fetch(`${processorUrl}/operations/config`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Session-Id': sessionId,
+        },
+      });
+
+      return response.ok;
+    } catch (error) {
+      console.error('Error checking session status:', error);
+      return false;
+    }
   }
 }

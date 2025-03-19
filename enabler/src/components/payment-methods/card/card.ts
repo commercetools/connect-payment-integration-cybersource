@@ -8,14 +8,14 @@ import buttonStyles from '../../../style/button.module.scss';
 import inputFieldStyles from '../../../style/inputField.module.scss';
 import styles from '../../../style/style.module.scss';
 import { BaseComponent } from "../../base";
-import {addFormFieldsEventListeners, fieldIds, getCardBrand, getInput, validateAllFields} from './utils';
-import {PaymentOutcome, PaymentRequestSchemaDTO} from "../../../dtos/cybersource-payment.dto.ts";
+import { addFormFieldsEventListeners, fieldIds, getCardBrand, getInput, validateAllFields } from './utils';
+import { PaymentOutcome, PaymentRequestSchemaDTO } from "../../../dtos/cybersource-payment.dto.ts";
 import { BaseOptions } from "../../../payment-enabler/cybersource-payment-enabler.ts";
 
 export class CardBuilder implements PaymentComponentBuilder {
   public componentHasSubmit = true
 
-  constructor(private baseOptions: BaseOptions) {}
+  constructor(private baseOptions: BaseOptions) { }
 
   build(config: ComponentOptions): PaymentComponent {
     return new Card(this.baseOptions, config);
@@ -24,7 +24,7 @@ export class CardBuilder implements PaymentComponentBuilder {
 
 export class Card extends BaseComponent {
   private showPayButton: boolean
-  
+
   constructor(baseOptions: BaseOptions, componentOptions: ComponentOptions) {
     super(PaymentMethod.card, baseOptions, componentOptions);
     this.showPayButton = componentOptions?.showPayButton ?? false;
@@ -50,43 +50,143 @@ export class Card extends BaseComponent {
       return;
     }
     try {
-      // Below is a mock implementation but not recommend and PCI compliant approach,
-      // please use respective PSP iframe capabilities to handle PAN data
-      const requestData = {
-        paymentMethod: {
-            type: this.paymentMethod,
-            cardNumber: getInput(fieldIds.cardNumber).value.replace(/\s/g, ''),
-            expiryMonth: getInput(fieldIds.expiryDate).value.split('/')[0],
-            expiryYear: getInput(fieldIds.expiryDate).value.split('/')[1],
-            cvc: getInput(fieldIds.cvv).value,
-            holderName: getInput(fieldIds.holderName).value,
+      // First create a session to get a payment reference
+      let sessionData;
+      try {
+        // Check if the session is active first
+        const isActiveSession = await (this.sdk as any).isSessionActive?.(
+          this.processorUrl,
+          this.sessionId
+        );
+
+        if (isActiveSession === false) {
+          this.onError && this.onError({
+            type: 'session_expired',
+            message: 'Your session has expired. Please refresh the page and try again.'
+          });
+          return;
+        }
+
+        const session = await this.sdk.createSession(
+          this.processorUrl,
+          this.sessionId,
+          window.location.origin + '/return'
+        );
+        sessionData = session;
+        console.log('Session created:', session);
+      } catch (error) {
+        console.error('Error creating session:', error);
+
+        // Check if the error is due to an expired session
+        if (error instanceof Error &&
+          (error.message.includes('Session expired') ||
+            error.message.includes('Session not active') ||
+            (error as any).status === 401)) {
+
+          this.onError && this.onError({
+            type: 'session_expired',
+            message: 'Your session has expired. Please refresh the page and try again.',
+            expiredAt: (error as any).expiredAt,
+            details: (error as any).details
+          });
+          return;
+        }
+
+        this.onError && this.onError({
+          message: 'Failed to create payment session. Please try again.'
+        });
+        return;
+      }
+
+      // Format the payment data
+      const paymentData = {
+        clientReferenceInformation: {
+          code: sessionData.paymentReference || `ref-${Date.now()}`
+        },
+        paymentInformation: {
+          card: {
+            number: getInput(fieldIds.cardNumber).value.replace(/\s/g, ''),
+            expirationMonth: getInput(fieldIds.expiryDate).value.split('/')[0],
+            expirationYear: '20' + getInput(fieldIds.expiryDate).value.split('/')[1],
+            securityCode: getInput(fieldIds.cvv).value
+          }
+        },
+        orderInformation: {
+          amountDetails: {
+            totalAmount: "100.00",
+            currency: "USD"
+          },
+          billTo: {
+            firstName: getInput(fieldIds.holderName).value.split(' ')[0] || "John",
+            lastName: getInput(fieldIds.holderName).value.split(' ').slice(1).join(' ') || "Doe",
+            address1: "1 Market St",
+            locality: "San Francisco",
+            administrativeArea: "CA",
+            postalCode: "94105",
+            country: "US",
+            email: "test@example.com",
+            phoneNumber: "4158880000"
+          }
         }
       };
 
-      // Mock Validation
-      let isAuthorized = this.isCreditCardAllowed(requestData.paymentMethod.cardNumber);
-      const resultCode = isAuthorized ? PaymentOutcome.AUTHORIZED : PaymentOutcome.REJECTED;
-
-      const request: PaymentRequestSchemaDTO = {
-        paymentMethod: {
-          type: this.paymentMethod,
-        },
-        paymentOutcome: resultCode,
-      };
-      const response = await fetch(this.processorUrl + '/payments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Session-Id': this.sessionId },
-        body: JSON.stringify(request),
+      console.log('Sending payment data:', {
+        ...paymentData,
+        paymentInformation: {
+          card: {
+            number: '************' + paymentData.paymentInformation.card.number.slice(-4),
+            expirationMonth: paymentData.paymentInformation.card.expirationMonth,
+            expirationYear: paymentData.paymentInformation.card.expirationYear,
+            securityCode: '***'
+          }
+        }
       });
-      const data = await response.json();
 
-      if (resultCode === PaymentOutcome.AUTHORIZED) {
-        this.onComplete && this.onComplete({ isSuccess: true, paymentReference: data.paymentReference });
-      } else {
-        this.onComplete && this.onComplete({ isSuccess: false });
+      try {
+        // Process the payment
+        const response = await this.sdk.processPayment(
+          this.processorUrl,
+          this.sessionId,
+          paymentData
+        );
+
+        console.log('Payment response:', response);
+
+        // Check if payment was successful
+        if (response.status === 'AUTHORIZED' ||
+          response.status === 'PENDING' ||
+          response.status === 'authorized' ||
+          response.status.toLowerCase().includes('authorized')) {
+          this.onComplete && this.onComplete({
+            isSuccess: true,
+            paymentReference: response.paymentReference
+          });
+        } else {
+          this.onComplete && this.onComplete({
+            isSuccess: false
+          });
+        }
+      } catch (error) {
+        console.error('Payment error:', error);
+
+        // Check for validation errors
+        if (error instanceof Error && error.message.includes('required for field')) {
+          const fieldMatch = error.message.match(/field ([a-zA-Z.]+)/);
+          const field = fieldMatch ? fieldMatch[1] : 'unknown';
+          this.onError && this.onError({
+            message: `Payment failed: Missing field ${field}. Please check your details and try again.`
+          });
+        } else {
+          this.onError && this.onError({
+            message: 'Payment processing failed. Please try again or use a different payment method.'
+          });
+        }
       }
-    } catch(e) {
-      this.onError('Some error occurred. Please try again.');
+    } catch (error) {
+      console.error('Unexpected error:', error);
+      this.onError && this.onError({
+        message: 'An unexpected error occurred. Please try again.'
+      });
     }
   }
 

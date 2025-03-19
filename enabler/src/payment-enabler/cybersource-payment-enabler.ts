@@ -29,7 +29,11 @@ export type BaseOptions = {
 };
 
 export class CybersourcePaymentEnabler implements PaymentEnabler {
-  setupData: Promise<{ baseOptions: BaseOptions }>;
+  setupData: Promise<{
+    baseOptions: BaseOptions;
+    supportedComponents: Map<string, any>;
+    supportedDropins: Map<string, any>;
+  }>;
 
   constructor(options: EnablerOptions) {
     this.setupData = CybersourcePaymentEnabler._Setup(options);
@@ -37,73 +41,234 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 
   private static _Setup = async (
     options: EnablerOptions
-  ): Promise<{ baseOptions: BaseOptions }> => {
-    // Fetch SDK config from processor if needed, for example:
+  ): Promise<{
+    baseOptions: BaseOptions;
+    supportedComponents: Map<string, any>;
+    supportedDropins: Map<string, any>;
+  }> => {
+    // Fetch SDK config from processor
+    try {
+      const configResponse = await fetch(`${options.processorUrl}/operations/config`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json', 'X-Session-Id': options.sessionId },
+      });
 
-    // const configResponse = await fetch(instance.processorUrl + '/config', {
-    //   method: 'GET',
-    //   headers: { 'Content-Type': 'application/json', 'X-Session-Id': options.sessionId },
-    // });
+      if (!configResponse.ok) {
+        console.error(`Failed to fetch config: ${configResponse.statusText}`);
+        throw new Error(`Failed to fetch config: ${configResponse.statusText}`);
+      }
 
-    // const configJson = await configResponse.json();
+      const configJson = await configResponse.json();
 
-    const sdkOptions = {
-      // environment: configJson.environment,
-      environment: "test",
-    };
+      const sdkOptions = {
+        environment: configJson.environment || "test",
+      };
 
-    return Promise.resolve({
-      baseOptions: {
-        sdk: new CybersourcePaymentSDK(sdkOptions),
-        processorUrl: options.processorUrl,
-        sessionId: options.sessionId,
-        environment: sdkOptions.environment,
-        onComplete: options.onComplete || (() => {}),
-        onError: options.onError || (() => {}),
-      },
-    });
+      // Create SDK instance
+      const sdk = new CybersourcePaymentSDK(sdkOptions);
+
+      try {
+        // Get supported payment components from the processor
+        const paymentComponents = await sdk.getSupportedPaymentComponents(
+          options.processorUrl,
+          options.sessionId
+        );
+
+        // Map of all potential component types to their builder classes
+        const componentBuilders = {
+          // Basic payment methods that we have implementations for
+          card: CardBuilder,
+          invoice: InvoiceBuilder,
+          purchaseorder: PurchaseOrderBuilder,
+
+          // Map other payment methods to card for now
+          // These would be replaced with proper implementations when available
+          googlepay: CardBuilder,
+          applepay: CardBuilder,
+          visacheckout: CardBuilder,
+          paypal: CardBuilder,
+          banktransfer: CardBuilder,
+          klarna: CardBuilder,
+          ach: CardBuilder,
+          echeck: CardBuilder,
+          eft: CardBuilder,
+          ideal: CardBuilder,
+          sofort: CardBuilder,
+          wechatpay: CardBuilder,
+          alipay: CardBuilder,
+        };
+
+        // Map of supported dropin types to their builder classes
+        const dropinBuilders = {
+          embedded: DropinEmbeddedBuilder,
+          // hpp: DropinHppBuilder,
+        };
+
+        // Create maps of only the supported components and dropins
+        const supportedComponents = new Map();
+        paymentComponents.components.forEach(component => {
+          if (componentBuilders[component.type]) {
+            supportedComponents.set(component.type, componentBuilders[component.type]);
+          }
+        });
+
+        const supportedDropins = new Map();
+        paymentComponents.dropins.forEach(dropin => {
+          if (dropinBuilders[dropin.type]) {
+            supportedDropins.set(dropin.type, dropinBuilders[dropin.type]);
+          }
+        });
+
+        return {
+          baseOptions: {
+            sdk,
+            processorUrl: options.processorUrl,
+            sessionId: options.sessionId,
+            environment: sdkOptions.environment,
+            onComplete: options.onComplete || (() => {
+            }),
+            onError: options.onError || (() => {
+            }),
+          },
+          supportedComponents,
+          supportedDropins,
+        };
+      } catch (error) {
+        console.error('Error fetching payment components:', error);
+        // If we can't get payment components, return defaults
+        return {
+          baseOptions: {
+            sdk,
+            processorUrl: options.processorUrl,
+            sessionId: options.sessionId,
+            environment: sdkOptions.environment,
+            onComplete: options.onComplete || (() => {
+            }),
+            onError: options.onError || (() => {
+            }),
+          },
+          supportedComponents: new Map([['card', CardBuilder]]),
+          supportedDropins: new Map([['embedded', DropinEmbeddedBuilder]]),
+        };
+      }
+    } catch (error) {
+      console.error('Error fetching config:', error);
+      // Fallback to default configuration if we can't fetch it
+      const sdkOptions = {
+        environment: "test",
+      };
+
+      // Create SDK instance
+      const sdk = new CybersourcePaymentSDK(sdkOptions);
+
+      return {
+        baseOptions: {
+          sdk,
+          processorUrl: options.processorUrl,
+          sessionId: options.sessionId,
+          environment: sdkOptions.environment,
+          onComplete: options.onComplete || (() => {
+          }),
+          onError: options.onError || (() => {
+          }),
+        },
+        supportedComponents: new Map([['card', CardBuilder]]),
+        supportedDropins: new Map([['embedded', DropinEmbeddedBuilder]]),
+      };
+    }
   };
+
+  /**
+   * Refresh the setup data
+   */
+  public async refreshSetup(options: EnablerOptions): Promise<void> {
+    console.log('Refreshing payment enabler setup');
+    this.setupData = CybersourcePaymentEnabler._Setup(options);
+    await this.setupData; // Wait for setup to complete
+    console.log('Payment enabler setup refreshed');
+  }
+
+  /**
+   * Create a payment session
+   */
+  public async createSession(returnUrl?: string): Promise<{
+    sessionData: { id: string; context: string };
+    paymentReference: string;
+  }> {
+    const { baseOptions } = await this.setupData;
+
+    try {
+      return await baseOptions.sdk.createSession(
+        baseOptions.processorUrl,
+        baseOptions.sessionId,
+        returnUrl
+      );
+    } catch (error) {
+      console.error('Error creating session:', error);
+
+      // Check if it's a session expiration error
+      if (error instanceof Error) {
+        if (error.message.includes('Session Expired') ||
+          error.message.includes('Session not active') ||
+          error.message.includes('401') ||
+          error.message.includes('invalid_token')) {
+
+          // Get the error details if available
+          let errorDetails: any = {};
+          try {
+            if (typeof error === 'object' && error !== null) {
+              errorDetails = error;
+            } else if (typeof (error as any).cause === 'object' && (error as any).cause !== null) {
+              errorDetails = (error as any).cause;
+            }
+          } catch (e) {
+            // Ignore parse errors
+          }
+
+          // Notify the user that their session has expired
+          baseOptions.onError({
+            type: 'session_expired',
+            message: 'Your session has expired. Please refresh the page and try again.',
+            details: errorDetails
+          });
+        }
+      }
+
+      throw error;
+    }
+  }
 
   async createComponentBuilder(
     type: string
   ): Promise<PaymentComponentBuilder | never> {
-    const { baseOptions } = await this.setupData;
+    const { baseOptions, supportedComponents } = await this.setupData;
 
-    const supportedMethods = {
-      card: CardBuilder,
-      invoice: InvoiceBuilder,
-      purchaseorder: PurchaseOrderBuilder,
-    };
-
-    if (!Object.keys(supportedMethods).includes(type)) {
+    if (!supportedComponents.has(type)) {
       throw new Error(
-        `Component type not supported: ${type}. Supported types: ${Object.keys(
-          supportedMethods
+        `Component type not supported: ${type}. Supported types: ${Array.from(
+          supportedComponents.keys()
         ).join(", ")}`
       );
     }
 
-    return new supportedMethods[type](baseOptions);
+    const ComponentBuilderClass = supportedComponents.get(type);
+    return new ComponentBuilderClass(baseOptions);
   }
 
   async createDropinBuilder(
     type: DropinType
   ): Promise<PaymentDropinBuilder | never> {
-    const { baseOptions } = await this.setupData;
+    const { baseOptions, supportedDropins } = await this.setupData;
 
-    const supportedMethods = {
-      embedded: DropinEmbeddedBuilder,
-      // hpp: DropinHppBuilder,
-    };
-
-    if (!Object.keys(supportedMethods).includes(type)) {
+    if (!supportedDropins.has(type)) {
       throw new Error(
-        `Component type not supported: ${type}. Supported types: ${Object.keys(
-          supportedMethods
+        `Dropin type not supported: ${type}. Supported types: ${Array.from(
+          supportedDropins.keys()
         ).join(", ")}`
       );
     }
 
-    return new supportedMethods[type](baseOptions);
+    const DropinBuilderClass = supportedDropins.get(type);
+    return new DropinBuilderClass(baseOptions);
   }
 }

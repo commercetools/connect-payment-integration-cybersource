@@ -186,22 +186,22 @@ export enum PaymentMethod {
  */
 export type PaymentResult =
   | {
-      /**
-       * Indicates whether the payment was successful.
-       */
-      isSuccess: true;
+    /**
+     * Indicates whether the payment was successful.
+     */
+    isSuccess: true;
 
-      /**
-       * The payment reference.
-       */
-      paymentReference: string;
-    }
+    /**
+     * The payment reference.
+     */
+    paymentReference: string;
+  }
   | {
-      /**
-       * Indicates whether the payment was unsuccessful.
-       */
-      isSuccess: false;
-    };
+    /**
+     * Indicates whether the payment was unsuccessful.
+     */
+    isSuccess: false;
+  };
 
 /**
  * Represents the options for a payment component.

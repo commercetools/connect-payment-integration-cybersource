@@ -85,3 +85,59 @@ export type PaymentMethodDTO = Static<typeof PaymentMethodSchema>;
 export type PaymentTypeDTO = Static<typeof PaymentTypeSchema>;
 export type PaymentInformationDTO = Static<typeof PaymentInformationSchema>;
 export type PaymentResponseDTO = Static<typeof PaymentResponseSchema>;
+
+export interface CybersourcePaymentRequest {
+  clientReferenceInformation: {
+    code: string;
+  };
+  paymentInformation: {
+    card: {
+      number: string;
+      expirationMonth: string;
+      expirationYear: string;
+      securityCode?: string;
+    };
+  };
+  orderInformation: {
+    amountDetails: {
+      totalAmount: string;
+      currency: string;
+    };
+    billTo: {
+      firstName: string;
+      lastName: string;
+      address1: string;
+      locality: string;
+      administrativeArea: string;
+      postalCode: string;
+      country: string;
+      email: string;
+      phoneNumber: string;
+    };
+  };
+}
+
+export interface CybersourcePaymentResponse {
+  id: string;
+  status: string;
+  clientReferenceInformation: {
+    code: string;
+  };
+  orderInformation: {
+    amountDetails: {
+      totalAmount: string;
+      currency: string;
+    };
+  };
+  paymentInformation: {
+    card: {
+      number: string;
+      expirationMonth: string;
+      expirationYear: string;
+    };
+  };
+  processingInformation: {
+    status: string;
+    reasonCode: string;
+  };
+}
