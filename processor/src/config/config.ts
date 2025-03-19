@@ -13,17 +13,11 @@ export const config = {
   // Required by logger
   loggerLevel: process.env.LOGGER_LEVEL || 'info',
 
-  // Update with specific payment providers config
-  mockClientKey: process.env.MOCK_CLIENT_KEY,
-  mockEnvironment: process.env.MOCK_ENVIRONMENT,
-
-  // Payment Providers config
-  returnUrl: process.env.RETURN_URL,
-
-  // TODO review these configurations
-  // supportedUIElements: convertStringCommaSeparatedValuesToArray(process.env.SUPPORTED_UI_ELEMENTS),
-  // enableStoreDetails: process.env.ENABLE_STORE_DETAILS === 'true' ? true : false,
-  // sellerReturnUrl: process.env.SELLER_RETURN_URL || ''
+  //Cybersource Payment Providers config
+  cybersourceSecretKey: process.env.CYBERSOURCE_SECRET_KEY,
+  cybersourceSharedSecret: process.env.CYBERSOURCE_SHARED_SECRET,
+  cyberSourceEnvironment: process.env.CYBERSOURCE_ENVIRONMENT,
+  cybersourceMerchantId: process.env.CYBERSOURCE_MERCHANT_ID,
 };
 
 export const getConfig = () => {
