@@ -3,10 +3,12 @@
  */
 export interface CybersourcePaymentSDKOptions {
   environment: string;
+  authToken?: string;
 }
 
 export class CybersourcePaymentSDK {
   environment: string;
+  authToken?: string;
 
   /**
    * Creates an instance of CybersourcePaymentSDK.
@@ -14,6 +16,7 @@ export class CybersourcePaymentSDK {
    */
   constructor(options: CybersourcePaymentSDKOptions) {
     this.environment = options.environment;
+    this.authToken = options.authToken;
     console.log('CybersourcePaymentSDK constructor', this.environment);
   }
 
@@ -26,21 +29,53 @@ export class CybersourcePaymentSDK {
   }
 
   /**
+   * Set authorization token
+   * @param token The authorization token
+   */
+  setAuthToken(token: string) {
+    this.authToken = token;
+  }
+
+  /**
+   * Get request headers with authorization
+   * @param sessionId The session ID for authentication
+   */
+  private getHeaders(sessionId: string) {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Session-Id': sessionId,
+    };
+
+    if (this.authToken) {
+      headers['Authorization'] = `Bearer ${this.authToken}`;
+    }
+
+    return headers;
+  }
+
+  /**
    * Retrieve supported payment components from the processor
    * @param processorUrl The URL to the processor API
    * @param sessionId The session ID for authentication
+   * @param authToken Optional token to override the instance token
    */
-  async getSupportedPaymentComponents(processorUrl: string, sessionId: string): Promise<{
+  async getSupportedPaymentComponents(
+    processorUrl: string,
+    sessionId: string,
+    authToken?: string
+  ): Promise<{
     dropins: Array<{ type: string }>;
     components: Array<{ type: string; subtypes?: string[] }>;
   }> {
     try {
+      const headers = this.getHeaders(sessionId);
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
       const response = await fetch(`${processorUrl}/operations/payment-components`, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Session-Id': sessionId,
-        },
+        headers,
       });
 
       if (!response.ok) {
@@ -64,8 +99,14 @@ export class CybersourcePaymentSDK {
    * @param processorUrl The URL to the processor API
    * @param sessionId The session ID for authentication
    * @param returnUrl The return URL after payment completion
+   * @param authToken Optional token to override the instance token
    */
-  async createSession(processorUrl: string, sessionId: string, returnUrl?: string): Promise<{
+  async createSession(
+    processorUrl: string,
+    sessionId: string,
+    returnUrl?: string,
+    authToken?: string
+  ): Promise<{
     sessionData: {
       id: string;
       context: string;
@@ -79,12 +120,14 @@ export class CybersourcePaymentSDK {
         returnUrl,
       });
 
+      const headers = this.getHeaders(sessionId);
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
       const response = await fetch(`${processorUrl}/operations/sessions`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Session-Id': sessionId,
-        },
+        headers,
         body: JSON.stringify({
           returnUrl,
         }),
@@ -149,6 +192,7 @@ export class CybersourcePaymentSDK {
    * @param processorUrl The URL to the processor API
    * @param sessionId The session ID for authentication
    * @param paymentData The payment data including card details
+   * @param authToken Optional token to override the instance token
    */
   async processPayment(
     processorUrl: string,
@@ -176,19 +220,22 @@ export class CybersourcePaymentSDK {
           phoneNumber: string;
         }
       }
-    }
+    },
+    authToken?: string
   ): Promise<{
     paymentReference: string;
     transactionId: string;
     status: string;
   }> {
     try {
+      const headers = this.getHeaders(sessionId);
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
       const response = await fetch(`${processorUrl}/operations/payments`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Session-Id': sessionId,
-        },
+        headers,
         body: JSON.stringify(paymentData),
       });
 
@@ -212,6 +259,7 @@ export class CybersourcePaymentSDK {
    * @param tokenData The encrypted payment token from the wallet
    * @param orderInformation Order and billing information
    * @param clientReferenceInformation Reference information for the transaction
+   * @param authToken Optional token to override the instance token
    */
   async processDigitalWalletPayment(
     processorUrl: string,
@@ -232,7 +280,8 @@ export class CybersourcePaymentSDK {
         phoneNumber: string;
       }
     },
-    clientReferenceInformation: { code: string }
+    clientReferenceInformation: { code: string },
+    authToken?: string
   ): Promise<{
     paymentReference: string;
     transactionId: string;
@@ -253,12 +302,14 @@ export class CybersourcePaymentSDK {
         clientReferenceInformation,
       };
 
+      const headers = this.getHeaders(sessionId);
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
       const response = await fetch(`${processorUrl}/operations/digital-wallet-payments`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Session-Id': sessionId,
-        },
+        headers,
         body: JSON.stringify(paymentData),
       });
 
@@ -280,16 +331,19 @@ export class CybersourcePaymentSDK {
    * Check if the session is active
    * @param processorUrl The URL to the processor API
    * @param sessionId The session ID to check
+   * @param authToken Optional token to override the instance token
    */
-  async isSessionActive(processorUrl: string, sessionId: string): Promise<boolean> {
+  async isSessionActive(processorUrl: string, sessionId: string, authToken?: string): Promise<boolean> {
     try {
       // Make a lightweight call to the config endpoint to test authentication
+      const headers = this.getHeaders(sessionId);
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
       const response = await fetch(`${processorUrl}/operations/config`, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Session-Id': sessionId,
-        },
+        headers,
       });
 
       return response.ok;

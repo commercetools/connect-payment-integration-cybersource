@@ -131,6 +131,11 @@ export type EnablerOptions = {
   locale?: string;
 
   /**
+   * The authorization token for API requests.
+   */
+  authToken?: string;
+
+  /**
    * A callback function that is called when an action is required during the payment process.
    * @returns A promise that resolves when the action is completed.
    */

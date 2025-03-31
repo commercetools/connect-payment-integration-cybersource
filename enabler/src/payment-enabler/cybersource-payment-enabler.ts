@@ -24,6 +24,7 @@ export type BaseOptions = {
   sessionId: string;
   environment: string;
   locale?: string;
+  authToken?: string;
   onComplete: (result: PaymentResult) => void;
   onError: (error?: any) => void;
 };
@@ -48,9 +49,18 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
   }> => {
     // Fetch SDK config from processor
     try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Session-Id': options.sessionId
+      };
+
+      if (options.authToken) {
+        headers['Authorization'] = `Bearer ${options.authToken}`;
+      }
+
       const configResponse = await fetch(`${options.processorUrl}/operations/config`, {
         method: 'GET',
-        headers: { 'Content-Type': 'application/json', 'X-Session-Id': options.sessionId },
+        headers
       });
 
       if (!configResponse.ok) {
@@ -62,6 +72,7 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 
       const sdkOptions = {
         environment: configJson.environment || "test",
+        authToken: options.authToken
       };
 
       // Create SDK instance
@@ -125,6 +136,7 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
             processorUrl: options.processorUrl,
             sessionId: options.sessionId,
             environment: sdkOptions.environment,
+            authToken: options.authToken,
             onComplete: options.onComplete || (() => {
             }),
             onError: options.onError || (() => {
@@ -142,6 +154,7 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
             processorUrl: options.processorUrl,
             sessionId: options.sessionId,
             environment: sdkOptions.environment,
+            authToken: options.authToken,
             onComplete: options.onComplete || (() => {
             }),
             onError: options.onError || (() => {
@@ -156,6 +169,7 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
       // Fallback to default configuration if we can't fetch it
       const sdkOptions = {
         environment: "test",
+        authToken: options.authToken
       };
 
       // Create SDK instance
@@ -167,6 +181,7 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
           processorUrl: options.processorUrl,
           sessionId: options.sessionId,
           environment: sdkOptions.environment,
+          authToken: options.authToken,
           onComplete: options.onComplete || (() => {
           }),
           onError: options.onError || (() => {
@@ -201,7 +216,8 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
       return await baseOptions.sdk.createSession(
         baseOptions.processorUrl,
         baseOptions.sessionId,
-        returnUrl
+        returnUrl,
+        baseOptions.authToken
       );
     } catch (error) {
       console.error('Error creating session:', error);
