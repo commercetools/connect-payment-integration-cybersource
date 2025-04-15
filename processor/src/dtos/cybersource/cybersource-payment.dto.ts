@@ -141,3 +141,10 @@ export interface CybersourcePaymentResponse {
     reasonCode: string;
   };
 }
+
+export interface CybersourceCaptureContext {
+  clientVersion: string;
+  targetOrigins: string[];
+  allowedCardNetworks: string[];
+  allowedPaymentTypes: string[];
+}

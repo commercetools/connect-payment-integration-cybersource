@@ -4,7 +4,8 @@ import crypto from 'crypto';
 
 export interface CybersourceConfig {
   merchantId: string;
-  sharedSecret: string;
+  cybersourceKeyId: string;
+  cybersourceSecretKey: string;
   environment: string;
 }
 
@@ -31,31 +32,59 @@ export class CybersourceClient {
   private client: AxiosInstance;
   private readonly baseURL: string;
   private readonly merchantId: string;
-  private readonly sharedSecret: string;
+  private readonly cybersourceKeyId: string;
+  private readonly cybersourceSecretKey: string;
 
   constructor(config: CybersourceConfig) {
+    console.log('config', config);
     this.merchantId = config.merchantId;
-    this.sharedSecret = config.sharedSecret;
+    this.cybersourceKeyId = config.cybersourceKeyId;
+    this.cybersourceSecretKey = config.cybersourceSecretKey;
 
     this.baseURL =
-      config.environment === 'production' ? 'https://api.cybersource.com/v2' : 'https://apitest.cybersource.com/v2';
+      config.environment === 'production' ? 'https://api.cybersource.com' : 'https://apitest.cybersource.com';
 
     this.client = axios.create({
       baseURL: this.baseURL,
       timeout: 30000,
-      headers: {
-        'Content-Type': 'application/json',
-      },
     });
 
     this.client.interceptors.request.use(
-      (config) => {
-        const timestamp = new Date().toISOString();
-        const signature = this.generateSignature(timestamp, config.method || 'GET', config.url || '');
+      async (config) => {
+        const url = new URL(config.url || '', config.baseURL);
+        const host = url.host;
+        const requestPath = url.pathname + url.search;
+        const httpMethod = config.method?.toUpperCase() || 'GET';
+        let jsonString: string | null = null;
 
-        config.headers['v-c-merchant-id'] = this.merchantId;
-        config.headers['v-c-date'] = timestamp;
-        config.headers['v-c-signature'] = signature;
+        if (config.data && (httpMethod === 'POST' || httpMethod === 'PUT')) {
+          try {
+            jsonString = typeof config.data === 'string' ? config.data : JSON.stringify(config.data);
+          } catch (e) {
+            return Promise.reject(new CybersourceError('Failed to stringify request body', undefined, undefined, e));
+          }
+        }
+
+        const generatedHeaders = this.createHeaders(
+          host,
+          httpMethod,
+          requestPath,
+          jsonString,
+          this.cybersourceKeyId,
+          this.cybersourceSecretKey,
+        );
+
+        config.headers = config.headers || {};
+
+        Object.assign(config.headers, generatedHeaders);
+
+        if (jsonString !== null) {
+          config.data = jsonString;
+        } else if (httpMethod !== 'POST' && httpMethod !== 'PUT') {
+          if (config.headers['Content-Type'] === 'application/json') {
+            delete config.headers['Content-Type'];
+          }
+        }
 
         return config;
       },
@@ -63,8 +92,6 @@ export class CybersourceClient {
         return Promise.reject(new CybersourceError('Request configuration error', undefined, undefined, error));
       },
     );
-
-    // Add response interceptor for error handling
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError<CybersourceApiError>) => {
@@ -122,11 +149,63 @@ export class CybersourceClient {
     }
   }
 
-  private generateSignature(timestamp: string, method: string, path: string): string {
-    const dataToSign = `${timestamp}${method}${path}`;
-    const hmac = crypto.createHmac('sha256', this.sharedSecret);
-    hmac.update(dataToSign);
-    return hmac.digest('base64');
+  private createHeaders(
+    host: string,
+    httpMethod: string,
+    requestPath: string,
+    jsonString: string | null,
+    keyId: string,
+    secretKey: string,
+  ): Record<string, string> {
+    const date = new Date().toUTCString();
+    const headersList = ['host', 'date', '(request-target)', 'v-c-merchant-id'];
+    let digest: string | null = null;
+
+    if (jsonString && ['POST', 'PUT'].includes(httpMethod.toUpperCase())) {
+      digest = 'SHA-256=' + crypto.createHash('sha256').update(jsonString).digest('base64');
+      headersList.splice(3, 0, 'digest');
+    }
+
+    const signatureString = headersList
+      .map((header) => {
+        switch (header) {
+          case 'host':
+            return `host: ${host}`;
+          case 'date':
+            return `date: ${date}`;
+          case '(request-target)':
+            return `(request-target): ${httpMethod.toLowerCase()} ${requestPath}`;
+          case 'digest':
+            return `digest: ${digest}`;
+          case 'v-c-merchant-id':
+            return `v-c-merchant-id: ${this.merchantId}`;
+        }
+        return '';
+      })
+      .join('\n');
+
+    const hmac = crypto.createHmac('sha256', Buffer.from(secretKey, 'base64'));
+    hmac.update(signatureString);
+    const signature = hmac.digest('base64');
+
+    const headers: Record<string, string> = {
+      'v-c-merchant-id': this.merchantId,
+      Date: date,
+      Host: host,
+      Signature: `keyid="${keyId}", algorithm="HmacSHA256", headers="${headersList.join(
+        ' ',
+      )}", signature="${signature}"`,
+    };
+
+    if (digest) {
+      headers['Digest'] = digest;
+    }
+
+    if (jsonString) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    return headers;
   }
 
   private convertAxiosHeadersToApiHeaders(headers: Record<string, unknown>): ApiResponseHeadersDTO {
@@ -169,10 +248,3 @@ export class CybersourceClient {
     return new CybersourceError('An unexpected error occurred', undefined, undefined, error);
   }
 }
-
-// Create a singleton instance with config from environment
-export const cybersourceClient = new CybersourceClient({
-  merchantId: process.env.CYBERSOURCE_MERCHANT_ID || '',
-  sharedSecret: process.env.CYBERSOURCE_SHARED_SECRET || '',
-  environment: process.env.CYBERSOURCE_ENVIRONMENT || 'test',
-});

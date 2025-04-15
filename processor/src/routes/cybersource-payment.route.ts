@@ -408,7 +408,6 @@ export async function cybersourcePaymentRoutes(
     },
     async (request, reply) => {
       try {
-        // Use the confirmPayment method to handle the payment details
         const result = await opts.paymentService.confirmPayment({
           paymentReference: request.query.paymentReference,
         });
@@ -848,7 +847,13 @@ export async function cybersourcePaymentRoutes(
         ) {
           const fieldName = error.message.match(/field ([a-zA-Z.]+)/)?.[1] || '';
 
-          appLogger.error({ error: error.message, field: fieldName }, 'Digital wallet payment validation error');
+          appLogger.error(
+            {
+              error: error.message,
+              field: fieldName,
+            },
+            'Digital wallet payment validation error',
+          );
 
           const errorResponse: ErrorResponseDTO & {
             errors?: Array<{ code: string; message: string; field?: string }>;
@@ -875,6 +880,42 @@ export async function cybersourcePaymentRoutes(
         const errorResponse: ErrorResponseDTO = {
           error: 'Internal Server Error',
           message: 'Failed to process digital wallet payment',
+        };
+        return reply.status(500).send(errorResponse);
+      }
+    },
+  );
+
+  /**
+   * Get capture context from Cybersource
+   */
+  fastify.get<{
+    Reply: { captureContext: string } | ErrorResponseDTO;
+  }>(
+    '/capture-context',
+    {
+      schema: {
+        response: {
+          200: Type.Object({
+            captureContext: Type.String(),
+          }),
+          500: ErrorResponseSchema,
+        },
+      },
+      preHandler: [opts.sessionHeaderAuthHook.authenticate()],
+    },
+    async (request, reply) => {
+      try {
+        const captureContext = await opts.paymentService.getCaptureContext();
+        return reply.status(200).send({ captureContext });
+      } catch (error) {
+        appLogger.error(
+          { error: error instanceof Error ? error.message : 'Unknown error' },
+          'Failed to get capture context',
+        );
+        const errorResponse: ErrorResponseDTO = {
+          error: 'Internal Server Error',
+          message: 'Failed to get capture context',
         };
         return reply.status(500).send(errorResponse);
       }

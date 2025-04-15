@@ -18,17 +18,18 @@ import {
 import { SupportedPaymentComponentsSchemaDTO } from '../dtos/operations/payment-componets.dto';
 import { PaymentModificationStatus } from '../dtos/operations/payment-intents.dto';
 import packageJSON from '../../package.json';
+import {
+  CybersourceCaptureContext,
+  CybersourcePaymentRequest,
+  CybersourcePaymentResponse,
+  PaymentResponseDTO,
+} from '../dtos/cybersource/cybersource-payment.dto';
 
 import { AbstractPaymentService } from './abstract-payment.service';
 import { getConfig } from '../config/config';
 import { appLogger, paymentSDK } from '../payment-sdk';
 import { randomUUID } from 'crypto';
 import { TransactionDraftDTO, TransactionResponseDTO } from '../dtos/operations/transaction.dto';
-import {
-  CybersourcePaymentRequest,
-  CybersourcePaymentResponse,
-  PaymentResponseDTO,
-} from '../dtos/cybersource/cybersource-payment.dto';
 import { CybersourceClient } from '../config/cybersource.client';
 import { ExtendedPayment } from '../dtos/operations/payment-types.dto';
 import { getCartIdFromContext, getPaymentInterfaceFromContext } from '../libs/fastify/context/context';
@@ -47,8 +48,9 @@ export class CybersourcePaymentService extends AbstractPaymentService {
     this.cybersourceClient =
       opts.cybersourceClient ||
       new CybersourceClient({
-        merchantId: getConfig().cybersourceMerchantId || '',
-        sharedSecret: getConfig().cybersourceSharedSecret || '',
+        merchantId: getConfig().cybersourceMerchantId,
+        cybersourceSecretKey: getConfig().cybersourceSecretKey,
+        cybersourceKeyId: getConfig().cybersourceKeyId,
         environment: getConfig().cyberSourceEnvironment || 'test',
       });
   }
@@ -86,6 +88,51 @@ export class CybersourcePaymentService extends AbstractPaymentService {
       clientKey: config.cybersourceSecretKey,
       environment: config.cyberSourceEnvironment,
     };
+  }
+
+  async getCaptureContext(): Promise<string> {
+    const captureContextRequest: CybersourceCaptureContext = {
+      clientVersion: 'v2',
+      targetOrigins: ['http://localhost:3000'],
+      allowedCardNetworks: [
+        'VISA',
+        'MASTERCARD',
+        'AMEX',
+        'CARTESBANCAIRES',
+        'CARNET',
+        'CUP',
+        'DINERSCLUB',
+        'DISCOVER',
+        'EFTPOS',
+        'ELO',
+        'JCB',
+        'JCREW',
+        'MADA',
+        'MAESTRO',
+        'MEEZA',
+      ],
+      allowedPaymentTypes: ['CARD'],
+    };
+
+    console.log('Capture Context Request:', JSON.stringify(captureContextRequest, null, 2));
+
+    try {
+      const response = await this.cybersourceClient.post<string>('/microform/v2/sessions', captureContextRequest);
+
+      console.log('Capture Context Response:', {
+        statusCode: response.statusCode,
+        headers: response.headers,
+        data: response.data,
+      });
+
+      return response.data;
+    } catch (error) {
+      console.error('Capture Context Error:', {
+        message: error instanceof Error ? error.message : 'Unknown error',
+        error,
+      });
+      throw error;
+    }
   }
 
   /**
@@ -138,29 +185,32 @@ export class CybersourcePaymentService extends AbstractPaymentService {
           }
         },
         () => {
-          // Validate Cybersource configuration
-          const { cybersourceMerchantId, cybersourceSharedSecret, cyberSourceEnvironment } = config;
+          const { cybersourceMerchantId, cybersourceSecretKey, cyberSourceEnvironment, cybersourceKeyId } = config;
           const hasRequiredConfig =
-            Boolean(cybersourceMerchantId) && Boolean(cybersourceSharedSecret) && Boolean(cyberSourceEnvironment);
+            Boolean(cybersourceMerchantId) &&
+            Boolean(cybersourceSecretKey) &&
+            Boolean(cybersourceKeyId) &&
+            Boolean(cyberSourceEnvironment);
 
           return {
             name: 'Cybersource Configuration Check',
             status: hasRequiredConfig ? 'UP' : 'DOWN',
             ...(hasRequiredConfig
               ? {
-                message: 'Cybersource configuration is complete',
-              }
+                  message: 'Cybersource configuration is complete',
+                }
               : {
-                message: 'Cybersource configuration is incomplete. Please check your environment variables.',
-                details: {
-                  error: 'Missing required Cybersource configuration variables',
-                  missingFields: [
-                    !cybersourceMerchantId && 'CYBERSOURCE_MERCHANT_ID',
-                    !cybersourceSharedSecret && 'CYBERSOURCE_SHARED_SECRET',
-                    !cyberSourceEnvironment && 'CYBERSOURCE_ENVIRONMENT',
-                  ].filter(Boolean),
-                },
-              }),
+                  message: 'Cybersource configuration is incomplete. Please check your environment variables.',
+                  details: {
+                    error: 'Missing required Cybersource configuration variables',
+                    missingFields: [
+                      !cybersourceMerchantId && 'CYBERSOURCE_MERCHANT_ID',
+                      !cybersourceSecretKey && 'CYBERSOURCE_SECRET_KEY',
+                      !cybersourceKeyId && 'CYBERSOURCE_KEY_ID',
+                      !cyberSourceEnvironment && 'CYBERSOURCE_ENVIRONMENT',
+                    ].filter(Boolean),
+                  },
+                }),
           };
         },
       ],
@@ -408,8 +458,8 @@ export class CybersourcePaymentService extends AbstractPaymentService {
         }),
         ...(!ctCart.customerId &&
           ctCart.anonymousId && {
-          anonymousId: ctCart.anonymousId,
-        }),
+            anonymousId: ctCart.anonymousId,
+          }),
       });
 
       await this.ctCartService.addPayment({
@@ -701,62 +751,6 @@ export class CybersourcePaymentService extends AbstractPaymentService {
     }
   }
 
-  private convertCybersourceStatusToOutcome(status?: string): PaymentModificationStatus {
-    switch (status?.toLowerCase()) {
-      case 'authorized':
-      case 'approved':
-        return PaymentModificationStatus.APPROVED;
-      case 'rejected':
-        return PaymentModificationStatus.REJECTED;
-      case 'pending':
-        return PaymentModificationStatus.RECEIVED;
-      default:
-        return PaymentModificationStatus.REJECTED;
-    }
-  }
-
-  /**
-   * Convert Cybersource status to CT transaction state
-   */
-  private convertCybersourceStatusToTransactionState(status?: string): 'Initial' | 'Pending' | 'Success' | 'Failure' {
-    switch (status?.toLowerCase()) {
-      case 'authorized':
-      case 'authorized_pending_review':
-      case 'authorized_risk_declined':
-        return 'Success';
-      case 'declined':
-      case 'invalid_request':
-        return 'Failure';
-      case 'pending_authentication':
-      case 'pending_review':
-      case 'authorized_pending_settlement':
-        return 'Pending';
-      default:
-        return 'Initial';
-    }
-  }
-
-  private convertPaymentResultCode(): string {
-    // switch (resultCode) {
-    //   case PaymentOutcome.AUTHORIZED:
-    //     return 'Success';
-    //   case PaymentOutcome.REJECTED:
-    //     return 'Failure';
-    //   default:
-    //     return 'Initial';
-    // }
-    return 'Initial';
-  }
-
-  //TODO:: Add real types
-  private validatePaymentMethod(): void {
-    // const { paymentMethod } = request.data;
-    //
-    // if (paymentMethod.type === PaymentMethodType.PURCHASE_ORDER && !paymentMethod.poNumber) {
-    //   throw new ErrorRequiredField('poNumber');
-    // }
-  }
-
   /**
    * Create session
    *
@@ -821,8 +815,8 @@ export class CybersourcePaymentService extends AbstractPaymentService {
           }),
           ...(!ctCart.customerId &&
             ctCart.anonymousId && {
-            anonymousId: ctCart.anonymousId,
-          }),
+              anonymousId: ctCart.anonymousId,
+            }),
         });
 
         // Add payment to the cart
@@ -1043,5 +1037,61 @@ export class CybersourcePaymentService extends AbstractPaymentService {
       );
       throw new Error(`Unable to process ${paymentData.walletType} payment with Cybersource`);
     }
+  }
+
+  private convertCybersourceStatusToOutcome(status?: string): PaymentModificationStatus {
+    switch (status?.toLowerCase()) {
+      case 'authorized':
+      case 'approved':
+        return PaymentModificationStatus.APPROVED;
+      case 'rejected':
+        return PaymentModificationStatus.REJECTED;
+      case 'pending':
+        return PaymentModificationStatus.RECEIVED;
+      default:
+        return PaymentModificationStatus.REJECTED;
+    }
+  }
+
+  /**
+   * Convert Cybersource status to CT transaction state
+   */
+  private convertCybersourceStatusToTransactionState(status?: string): 'Initial' | 'Pending' | 'Success' | 'Failure' {
+    switch (status?.toLowerCase()) {
+      case 'authorized':
+      case 'authorized_pending_review':
+      case 'authorized_risk_declined':
+        return 'Success';
+      case 'declined':
+      case 'invalid_request':
+        return 'Failure';
+      case 'pending_authentication':
+      case 'pending_review':
+      case 'authorized_pending_settlement':
+        return 'Pending';
+      default:
+        return 'Initial';
+    }
+  }
+
+  private convertPaymentResultCode(): string {
+    // switch (resultCode) {
+    //   case PaymentOutcome.AUTHORIZED:
+    //     return 'Success';
+    //   case PaymentOutcome.REJECTED:
+    //     return 'Failure';
+    //   default:
+    //     return 'Initial';
+    // }
+    return 'Initial';
+  }
+
+  //TODO:: Add real types
+  private validatePaymentMethod(): void {
+    // const { paymentMethod } = request.data;
+    //
+    // if (paymentMethod.type === PaymentMethodType.PURCHASE_ORDER && !paymentMethod.poNumber) {
+    //   throw new ErrorRequiredField('poNumber');
+    // }
   }
 }
