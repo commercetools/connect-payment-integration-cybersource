@@ -15,7 +15,7 @@ export const config = {
 
   //Cybersource Payment Providers config
   cybersourceSecretKey: process.env.CYBERSOURCE_SECRET_KEY,
-  cybersourceSharedSecret: process.env.CYBERSOURCE_SHARED_SECRET,
+  cybersourceKeyId: process.env.CYBERSOURCE_KEY_ID,
   cyberSourceEnvironment: process.env.CYBERSOURCE_ENVIRONMENT,
   cybersourceMerchantId: process.env.CYBERSOURCE_MERCHANT_ID,
 };
