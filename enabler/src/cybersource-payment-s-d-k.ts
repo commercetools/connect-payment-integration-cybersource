@@ -352,4 +352,56 @@ export class CybersourcePaymentSDK {
       return false;
     }
   }
+
+  /**
+   * Get capture context from Cybersource
+   * @param processorUrl The URL to the processor API
+   * @param sessionId The session ID for authentication
+   * @param authToken Optional token to override the instance token
+   */
+  async getCaptureContext(
+    processorUrl: string,
+    sessionId: string,
+    authToken?: string
+  ): Promise<{
+    clientLibrary: string;
+    clientLibraryIntegrity: string;
+    captureContext: string;
+  }> {
+    try {
+      const headers = this.getHeaders(sessionId);
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
+
+      const response = await fetch(`${processorUrl}/capture-context`, {
+        method: 'GET',
+        headers,
+      });
+
+      console.log('Capture context response:', response);
+
+      if (!response.ok) {
+        console.error(`Failed to get capture context: ${response.statusText}`);
+        throw new Error(`Failed to get capture context: ${response.statusText}`);
+      }
+
+      const { captureContext } = await response.json();
+
+      // Decode the JWT to get clientLibrary and clientLibraryIntegrity
+      const [, payloadBase64] = captureContext.split('.');
+      const payload = JSON.parse(atob(payloadBase64));
+
+      const ctx = payload.ctx[0].data;
+
+      return {
+        clientLibrary: ctx.clientLibrary,
+        clientLibraryIntegrity: ctx.clientLibraryIntegrity,
+        captureContext
+      };
+    } catch (error) {
+      console.error('Error getting capture context:', error);
+      throw error;
+    }
+  }
 }

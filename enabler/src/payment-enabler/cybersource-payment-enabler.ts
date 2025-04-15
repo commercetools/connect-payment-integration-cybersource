@@ -287,4 +287,21 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
     const DropinBuilderClass = supportedDropins.get(type);
     return new DropinBuilderClass(baseOptions);
   }
+
+  /**
+   * Get capture context from Cybersource
+   * @returns Promise with capture context data
+   */
+  async getCaptureContext(): Promise<{
+    clientLibrary: string;
+    clientLibraryIntegrity: string;
+    captureContext: string;
+  }> {
+    const { baseOptions } = await this.setupData;
+    return baseOptions.sdk.getCaptureContext(
+      baseOptions.processorUrl,
+      baseOptions.sessionId,
+      baseOptions.authToken
+    );
+  }
 }
