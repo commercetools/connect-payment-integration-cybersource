@@ -45,14 +45,6 @@
                   <input type="text" class="form-control" id="cartId" />
                 </div>
               </div>
-              <div class="form-group col-md-6">
-                <label for="paymentMethod">Payment Method:</label>
-                <select
-                  class="form-control"
-                  id="paymentMethod"
-                  required
-                ></select>
-              </div>
             </div>
           </form>
         </div>
@@ -61,260 +53,127 @@
       <div class="album py-5 bg-light">
         <div class="container">
           <div id="errors-output" role="alert"></div>
-          <form id="payment-form" style="display: none;">
-            <div class="form-group">
-              <label for="cardholderName">Name on Card</label>
-              <input id="cardholderName" class="form-control" name="cardholderName" placeholder="Name on the card">
-            </div>
-
-            <div class="form-group">
-              <label id="cardNumber-label">Card Number</label>
-              <div id="number-container" class="form-control"></div>
-            </div>
-
-            <div class="form-group">
-              <label for="securityCode-container">Security Code</label>
-              <div id="securityCode-container" class="form-control"></div>
-            </div>
-
-            <div class="form-row">
-              <div class="form-group col-md-6">
-                <label for="expMonth">Expiry month</label>
-                <select id="expMonth" class="form-control">
-                  <option value="01">01</option>
-                  <option value="02">02</option>
-                  <option value="03">03</option>
-                  <option value="04">04</option>
-                  <option value="05">05</option>
-                  <option value="06">06</option>
-                  <option value="07">07</option>
-                  <option value="08">08</option>
-                  <option value="09">09</option>
-                  <option value="10">10</option>
-                  <option value="11">11</option>
-                  <option value="12">12</option>
-                </select>
-              </div>
-              <div class="form-group col-md-6">
-                <label for="expYear">Expiry year</label>
-                <select id="expYear" class="form-control">
-                </select>
-              </div>
-            </div>
-
-            <div class="form-group form-check">
-              <input type="checkbox" class="form-check-input" id="termsCheckbox" required>
-              <label class="form-check-label" for="termsCheckbox">I agree to the terms and conditions</label>
-            </div>
-
-            <button type="button" id="pay-button" class="btn btn-lg btn-primary btn-block">Pay Now</button>
-            <input type="hidden" id="flexresponse" name="flexresponse">
+          <div id="buttonPaymentListContainer"></div>
+          <form id="authForm">
+            <input type="hidden" id="transientToken" name="transientToken">
+            <input type="hidden" id="captureContext" name="captureContext">
           </form>
-
-          <script type="module">
-            import { Enabler } from "/src/main.ts";
-
-            document.addEventListener("DOMContentLoaded", async () => {
-              // Populate expiry years
-              const yearSelect = document.getElementById("expYear");
-              const currentYear = new Date().getFullYear();
-              for (let i = 0; i < 10; i++) {
-                const year = currentYear + i;
-                const option = document.createElement("option");
-                option.value = year.toString();
-                option.textContent = year.toString();
-                yearSelect.appendChild(option);
-              }
-
-              const createCart = async () => {
-                try {
-                  const tokenResponse = await fetch(`${__VITE_CTP_AUTH_URL__}/oauth/token`, {
-                    method: 'POST',
-                    headers: {
-                      'Authorization': `Basic ${btoa(`${__VITE_CTP_CLIENT_ID__}:${__VITE_CTP_CLIENT_SECRET__}`)}`,
-                      'Content-Type': 'application/x-www-form-urlencoded'
-                    },
-                    body: `grant_type=client_credentials&scope=manage_project:${__VITE_CTP_PROJECT_KEY__}`
-                  });
-
-                  const tokenData = await tokenResponse.json();
-                  const accessToken = tokenData.access_token;
-
-                  const cartResponse = await fetch(`${__VITE_CTP_API_URL__}/${__VITE_CTP_PROJECT_KEY__}/carts`, {
-                    method: 'POST',
-                    headers: {
-                      'Authorization': `Bearer ${accessToken}`,
-                      'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                      currency: "EUR",
-                      country: "DE",
-                      key: "payment-cart-" + Date.now(),
-                      taxMode: "Platform",
-                      taxRoundingMode: "HalfEven",
-                      taxCalculationMode: "LineItemLevel",
-                      inventoryMode: "ReserveOnOrder",
-                      shippingMode: "Single",
-                      shippingAddress: {
-                        streetName: "testStreet",
-                        country: "DE"
-                      },
-                      origin: "Customer",
-                      deleteDaysAfterLastModification: 90
-                    })
-                  });
-
-                  const cart = await cartResponse.json();
-                  console.log("Created cart:", cart);
-                  document.getElementById("cartId").value = cart.id;
-                } catch (error) {
-                  console.error('Error creating cart:', error);
-                }
-              };
-
-              await createCart();
-
-              // Initialize payment methods
-              const paymentMethodSelect = document.getElementById("paymentMethod");
-              const response = await fetch("http://localhost:9000/jwt/token", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  iss: "https://issuer.com",
-                  sub: "test-sub",
-                  "https://issuer.com/claims/project_key": `${__VITE_CTP_PROJECT_KEY__}`,
-                }),
-              });
-
-              const accessToken = await response.json();
-
-              const res = await fetch(
-                `${__VITE_PROCESSOR_URL__}/operations/payment-components`,
-                {
-                  method: "GET",
-                  headers: {
-                    Authorization: `Bearer ${accessToken.token}`,
-                  },
-                }
-              );
-              const paymentMethods = await res.json();
-              paymentMethods.components.forEach((method) => {
-                const option = document.createElement("option");
-                option.value = method.type;
-                option.textContent = method.type;
-                paymentMethodSelect.appendChild(option);
-              });
-
-              let microformInitialized = false;
-              let enabler = null;
-
-              // Handle payment method selection
-              paymentMethodSelect.addEventListener("change", async function() {
-                const selectedValue = this.value;
-                const paymentForm = document.getElementById("payment-form");
-                
-                if (selectedValue === "card") {
-                  paymentForm.style.display = "block";
-                  
-                  if (!microformInitialized) {
-                    const cartId = document.getElementById("cartId").value;
-                    const sessionId = await getSessionId(cartId);
-
-                    enabler = new Enabler({
-                      processorUrl: __VITE_PROCESSOR_URL__,
-                      sessionId: sessionId,
-                      currency: "EUR",
-                      onComplete: ({ isSuccess, paymentReference }) => {
-                        console.log("onComplete", { isSuccess, paymentReference });
-                      },
-                      onError: (err) => {
-                        console.error("onError", err);
-                        document.getElementById("errors-output").textContent = err.message;
-                      },
-                    });
-
-                    try {
-                      const { clientLibrary, clientLibraryIntegrity, captureContext } = 
-                        await enabler.getCaptureContext();
-
-                      // Load Cybersource script dynamically
-                      const script = document.createElement("script");
-                      script.src = clientLibrary;
-                      script.integrity = clientLibraryIntegrity;
-                      script.crossOrigin = "anonymous";
-
-                      script.onload = function() {
-                        // Initialize Microform
-                        const flex = new Flex(captureContext);
-                        const microform = flex.microform({
-                          styles: {
-                            input: {
-                              'font-family': '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif',
-                              'font-size': '1rem',
-                              'line-height': '1.5',
-                              color: '#495057'
-                            },
-                            ':focus': { color: '#495057' },
-                            '.valid': { color: '#3c763d' },
-                            '.invalid': { color: '#a94442' }
-                          }
-                        });
-
-                        // Create and mount the card number field
-                        const number = microform.createField('number', { 
-                          placeholder: 'Enter card number'
-                        });
-                        number.load('#number-container');
-
-                        // Create and mount the security code field
-                        const securityCode = microform.createField('securityCode', { 
-                          placeholder: '•••'
-                        });
-                        securityCode.load('#securityCode-container');
-
-                        // Handle the pay button click
-                        document.getElementById('pay-button').addEventListener('click', function() {
-                          const termsChecked = document.getElementById("termsCheckbox").checked;
-                          if (!termsChecked) {
-                            document.getElementById("errors-output").textContent = "Please accept the terms and conditions";
-                            return;
-                          }
-
-                          microform.createToken({
-                            cardholderName: document.getElementById('cardholderName').value,
-                            expirationMonth: document.getElementById('expMonth').value,
-                            expirationYear: document.getElementById('expYear').value
-                          }, function (err, token) {
-                            if (err) {
-                              document.getElementById("errors-output").textContent = err.message;
-                              return;
-                            }
-                            document.getElementById('flexresponse').value = token;
-                            // Process the payment with the token
-                            console.log('Generated token:', token);
-                          });
-                        });
-
-                        microformInitialized = true;
-                      };
-
-                      document.head.appendChild(script);
-                    } catch (error) {
-                      console.error('Error initializing Microform:', error);
-                      document.getElementById("errors-output").textContent = 
-                        'Failed to initialize payment form. Please try again.';
-                    }
-                  }
-                } else {
-                  paymentForm.style.display = "none";
-                }
-              });
-            });
-          </script>
         </div>
       </div>
     </main>
+
+    <script type="module">
+      import { Enabler } from "/src/main.ts";
+
+      document.addEventListener("DOMContentLoaded", async () => {
+        const createCart = async () => {
+          try {
+            const tokenResponse = await fetch(`${__VITE_CTP_AUTH_URL__}/oauth/token`, {
+              method: 'POST',
+              headers: {
+                'Authorization': `Basic ${btoa(`${__VITE_CTP_CLIENT_ID__}:${__VITE_CTP_CLIENT_SECRET__}`)}`,
+                'Content-Type': 'application/x-www-form-urlencoded'
+              },
+              body: `grant_type=client_credentials&scope=manage_project:${__VITE_CTP_PROJECT_KEY__}`
+            });
+
+            const tokenData = await tokenResponse.json();
+            const accessToken = tokenData.access_token;
+
+            const cartResponse = await fetch(`${__VITE_CTP_API_URL__}/${__VITE_CTP_PROJECT_KEY__}/carts`, {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                currency: "EUR",
+                country: "DE",
+                key: "payment-cart-" + Date.now(),
+                taxMode: "Platform",
+                taxRoundingMode: "HalfEven",
+                taxCalculationMode: "LineItemLevel",
+                inventoryMode: "ReserveOnOrder",
+                shippingMode: "Single",
+                shippingAddress: {
+                  streetName: "testStreet",
+                  country: "DE"
+                },
+                origin: "Customer",
+                deleteDaysAfterLastModification: 90
+              })
+            });
+
+            const cart = await cartResponse.json();
+            console.log("Created cart:", cart);
+            document.getElementById("cartId").value = cart.id;
+          } catch (error) {
+            console.error('Error creating cart:', error);
+          }
+        };
+
+        await createCart();
+
+        const cartId = document.getElementById("cartId").value;
+        const sessionId = await getSessionId(cartId);
+
+        const enabler = new Enabler({
+          processorUrl: __VITE_PROCESSOR_URL__,
+          sessionId: sessionId,
+          currency: "EUR",
+          onComplete: ({ isSuccess, paymentReference }) => {
+            console.log("onComplete", { isSuccess, paymentReference });
+            if (isSuccess) {
+              document.getElementById("errors-output").textContent = "Payment processed successfully!";
+              document.getElementById("errors-output").style.color = "green";
+            }
+          },
+          onError: (err) => {
+            console.error("onError", err);
+            document.getElementById("errors-output").textContent = err.message;
+          },
+        });
+
+        try {
+          const { clientLibrary, clientLibraryIntegrity, captureContext } = 
+            await enabler.getCaptureContext();
+
+          document.getElementById("captureContext").value = captureContext;
+
+          const script = document.createElement("script");
+          script.src = clientLibrary;
+          script.integrity = clientLibraryIntegrity;
+          script.crossOrigin = "anonymous";
+
+          script.onload = function() {
+            Accept(captureContext)
+              .then(function(accept) {
+                return accept.unifiedPayments();
+              })
+              .then(function(up) {
+                return up.show({
+                  containers: {
+                    paymentSelection: "#buttonPaymentListContainer"
+                  }
+                });
+              })
+              .then(function(transientToken) {
+                document.getElementById("transientToken").value = transientToken;
+                document.getElementById("authForm").submit();
+              })
+              .catch(function(error) {
+                console.error("Payment error:", error);
+                document.getElementById("errors-output").textContent = error.message || "Payment failed";
+              });
+          };
+
+          document.head.appendChild(script);
+        } catch (error) {
+          console.error('Error initializing payment:', error);
+          document.getElementById("errors-output").textContent = 
+            'Failed to initialize payment form. Please try again.';
+        }
+      });
+    </script>
   </body>
 </html>

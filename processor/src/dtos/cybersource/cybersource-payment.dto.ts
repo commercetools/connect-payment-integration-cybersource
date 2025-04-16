@@ -147,4 +147,15 @@ export interface CybersourceCaptureContext {
   targetOrigins: string[];
   allowedCardNetworks: string[];
   allowedPaymentTypes: string[];
+  country?: string;
+  locale?: string;
+  captureMandate?: {
+    billingType?: string;
+    requestEmail?: boolean;
+    requestPhone?: boolean;
+    requestShipping?: boolean;
+    shipToCountries?: string[];
+    showAcceptedNetworkIcons?: boolean;
+  };
+  orderInformation?: CybersourcePaymentResponse['orderInformation'];
 }

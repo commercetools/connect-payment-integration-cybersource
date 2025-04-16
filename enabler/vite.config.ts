@@ -30,6 +30,9 @@ export default defineConfig({
       },
     }),
   ],
+  server: {
+    allowedHosts: ["joelfickson.gh.srv.us"]
+  },
   build: {
     outDir: resolve(__dirname, "public"),
     lib: {

@@ -583,26 +583,6 @@ export async function cybersourcePaymentRoutes(
           paymentInformation: Type.Object({
             card: Type.Object({
               number: Type.String(),
-              expirationMonth: Type.String(),
-              expirationYear: Type.String(),
-              securityCode: Type.Optional(Type.String()),
-            }),
-          }),
-          orderInformation: Type.Object({
-            amountDetails: Type.Object({
-              totalAmount: Type.String(),
-              currency: Type.String(),
-            }),
-            billTo: Type.Object({
-              firstName: Type.String(),
-              lastName: Type.String(),
-              address1: Type.String(),
-              locality: Type.String(),
-              administrativeArea: Type.String(),
-              postalCode: Type.String(),
-              country: Type.String(),
-              email: Type.String(),
-              phoneNumber: Type.String(),
             }),
           }),
         }),
@@ -639,14 +619,7 @@ export async function cybersourcePaymentRoutes(
               },
               body: {
                 clientReferenceInformation: request.body.clientReferenceInformation,
-                // Don't log full card details
-                paymentInformation: {
-                  card: { lastFour: request.body.paymentInformation?.card?.number?.slice(-4) || 'missing' },
-                },
-                // Don't log personal info
-                orderInformation: {
-                  amountDetails: request.body.orderInformation?.amountDetails,
-                },
+                tokenPresent: !!request.body.paymentInformation?.card?.number,
               },
             },
             'Payment request received',
@@ -906,7 +879,7 @@ export async function cybersourcePaymentRoutes(
     },
     async (request, reply) => {
       try {
-        const captureContext = await opts.paymentService.getCaptureContext();
+        const captureContext = await opts.paymentService.getUnifiedCheckoutCaptureContext();
         return reply.status(200).send({ captureContext });
       } catch (error) {
         appLogger.error(

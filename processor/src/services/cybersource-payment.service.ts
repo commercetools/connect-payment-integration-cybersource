@@ -1,4 +1,5 @@
 import {
+  Cart,
   CommercetoolsCartService,
   CommercetoolsPaymentService,
   healthCheckCommercetoolsPermissions,
@@ -90,6 +91,57 @@ export class CybersourcePaymentService extends AbstractPaymentService {
     };
   }
 
+  async getUnifiedCheckoutCaptureContext(): Promise<string> {
+    const captureContextRequest: CybersourceCaptureContext = {
+      clientVersion: '0.24',
+      targetOrigins: ['https://joelfickson.gh.srv.us'],
+      country: 'US',
+      locale: 'en_US',
+      allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'],
+
+      allowedPaymentTypes: ['CLICKTOPAY', 'GOOGLEPAY', 'APPLEPAY'],
+      captureMandate: {
+        billingType: 'FULL',
+        requestEmail: true,
+        requestPhone: true,
+        requestShipping: true,
+        showAcceptedNetworkIcons: true,
+      },
+      orderInformation: {
+        amountDetails: {
+          totalAmount: '1.01',
+          currency: 'USD',
+        },
+      },
+    };
+
+    console.log('Capture Context Request:', JSON.stringify(captureContextRequest, null, 2));
+
+    try {
+      const response = await this.cybersourceClient.post<string>('/up/v1/capture-contexts', captureContextRequest);
+      console.log('RESPONSE', response.data);
+
+      console.log('Capture Context Response:', {
+        statusCode: response.statusCode,
+        headers: response.headers,
+        data: response.data,
+      });
+
+      return response.data;
+    } catch (error) {
+      console.error('Capture Context Error:', {
+        message: error instanceof Error ? error.message : 'Unknown error',
+        error,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Get payment options from Cybersource
+   *
+   * @returns Promise with payment options data
+   */
   async getCaptureContext(): Promise<string> {
     const captureContextRequest: CybersourceCaptureContext = {
       clientVersion: 'v2',
@@ -111,19 +163,11 @@ export class CybersourcePaymentService extends AbstractPaymentService {
         'MAESTRO',
         'MEEZA',
       ],
-      allowedPaymentTypes: ['CARD'],
+      allowedPaymentTypes: ['GOOGLEPAY'],
     };
-
-    console.log('Capture Context Request:', JSON.stringify(captureContextRequest, null, 2));
 
     try {
       const response = await this.cybersourceClient.post<string>('/microform/v2/sessions', captureContextRequest);
-
-      console.log('Capture Context Response:', {
-        statusCode: response.statusCode,
-        headers: response.headers,
-        data: response.data,
-      });
 
       return response.data;
     } catch (error) {
@@ -437,6 +481,7 @@ export class CybersourcePaymentService extends AbstractPaymentService {
     status: string;
   }> {
     try {
+      // Get cart using the client reference code (cart ID)
       const ctCart = await this.ctCartService.getCart({
         id: payment.clientReferenceInformation.code,
       });
@@ -470,28 +515,39 @@ export class CybersourcePaymentService extends AbstractPaymentService {
         paymentId: ctPayment.id,
       });
 
-      // Prepare the payment request for Cybersource
+      // Prepare the payment request for Cybersource using cart data
       const paymentRequest = {
         clientReferenceInformation: {
           code: ctPayment.id,
         },
         processingInformation: {
-          capture: false, // Just authorize, don't capture immediately
+          capture: true, // Just authorize, don't capture immediately
         },
         paymentInformation: {
           card: {
-            number: payment.paymentInformation.card.number,
-            expirationMonth: payment.paymentInformation.card.expirationMonth,
-            expirationYear: payment.paymentInformation.card.expirationYear,
-            securityCode: payment.paymentInformation.card.securityCode,
+            number: payment.paymentInformation.card.number, // This is the token
+            expirationMonth: '12', // These are not needed for token
+            expirationYear: '2099', // These are not needed for token
           },
         },
         orderInformation: {
           amountDetails: {
-            totalAmount: (amountPlanned.centAmount / 100).toFixed(2),
+            totalAmount: (amountPlanned.centAmount / Math.pow(10, amountPlanned.fractionDigits)).toFixed(
+              amountPlanned.fractionDigits,
+            ),
             currency: amountPlanned.currencyCode,
           },
-          billTo: payment.orderInformation.billTo,
+          billTo: {
+            firstName: ctCart.shippingAddress?.firstName || 'Not',
+            lastName: ctCart.shippingAddress?.lastName || 'Provided',
+            address1: ctCart.shippingAddress?.streetName || 'Not Provided',
+            locality: ctCart.shippingAddress?.city || 'Not Provided',
+            administrativeArea: ctCart.shippingAddress?.state || 'NA',
+            postalCode: ctCart.shippingAddress?.postalCode || '00000',
+            country: ctCart.shippingAddress?.country || ctCart.country || 'US',
+            email: 'not.provided@example.com',
+            phoneNumber: '0000000000',
+          },
         },
       };
 
@@ -501,7 +557,6 @@ export class CybersourcePaymentService extends AbstractPaymentService {
         paymentRequest,
       );
 
-      // Log the response for debugging
       appLogger.info(
         {
           paymentId: response.data.id,
@@ -511,7 +566,6 @@ export class CybersourcePaymentService extends AbstractPaymentService {
         'Payment created successfully',
       );
 
-      // Update the payment in commercetools with the PSP reference
       await this.ctPaymentService.updatePayment({
         id: ctPayment.id,
         pspReference: response.data.id,
@@ -1037,6 +1091,13 @@ export class CybersourcePaymentService extends AbstractPaymentService {
       );
       throw new Error(`Unable to process ${paymentData.walletType} payment with Cybersource`);
     }
+  }
+
+  async getCart(cartId: string): Promise<Cart> {
+    const cart = await this.ctCartService.getCart({
+      id: cartId,
+    });
+    return cart;
   }
 
   private convertCybersourceStatusToOutcome(status?: string): PaymentModificationStatus {

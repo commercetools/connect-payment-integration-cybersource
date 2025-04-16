@@ -231,6 +231,8 @@ export class CybersourceClient {
   }
 
   private handleError(error: unknown): CybersourceError {
+    console.log('handleError', JSON.stringify(error, null, 2));
+
     if (error instanceof CybersourceError) {
       return error;
     }

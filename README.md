@@ -151,3 +151,31 @@ This command would start 3 required services, necessary for development
 1. JWT Server
 2. Enabler
 3. Processor
+
+#### 3. HTTPS Testing Setup
+
+For testing purposes, you'll need HTTPS endpoints. We recommend using srv.us, a free and open-source solution to expose your local server through HTTPS.
+
+##### Setting up srv.us
+
+1. Generate an SSH key if you don't have one:
+```bash
+ssh-keygen -t ed25519
+```
+
+2. Create an HTTPS tunnel to your local server:
+```bash
+ssh srv.us -R 1:localhost:3000
+```
+
+This will provide you with a public HTTPS URL that you can use for testing. The URL will be displayed in the terminal output, looking something like:
+```
+1: https://[unique-identifier].srv.us/, https://[username].gh.srv.us/
+```
+
+3. To keep the tunnel running in case of disconnections, you can use:
+```bash
+until ssh srv.us -R 1:localhost:3000; do echo Restarting…; done
+```
+
+4. Update your vite.config.ts with the provided host URL from srv.us in the allowedHosts configuration.
