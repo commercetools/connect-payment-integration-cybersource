@@ -20,6 +20,7 @@ import { SupportedPaymentComponentsSchemaDTO } from '../dtos/operations/payment-
 import { PaymentModificationStatus } from '../dtos/operations/payment-intents.dto';
 import packageJSON from '../../package.json';
 import {
+  CaptureContextAmountDetailsSchemaType,
   CybersourceCaptureContext,
   CybersourcePaymentRequest,
   CybersourcePaymentResponse,
@@ -91,48 +92,51 @@ export class CybersourcePaymentService extends AbstractPaymentService {
     };
   }
 
-  async getUnifiedCheckoutCaptureContext(): Promise<string> {
-    const captureContextRequest: CybersourceCaptureContext = {
-      clientVersion: '0.24',
-      targetOrigins: ['https://joelfickson.gh.srv.us'],
-      country: 'US',
-      locale: 'en_US',
-      allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'],
-
-      allowedPaymentTypes: ['CLICKTOPAY', 'GOOGLEPAY', 'APPLEPAY'],
-      captureMandate: {
-        billingType: 'FULL',
-        requestEmail: true,
-        requestPhone: true,
-        requestShipping: true,
-        showAcceptedNetworkIcons: true,
-      },
-      orderInformation: {
-        amountDetails: {
-          totalAmount: '1.01',
-          currency: 'USD',
-        },
-      },
-    };
-
-    console.log('Capture Context Request:', JSON.stringify(captureContextRequest, null, 2));
-
+  async getUnifiedCheckoutCaptureContext(request: CaptureContextAmountDetailsSchemaType): Promise<string> {
     try {
-      const response = await this.cybersourceClient.post<string>('/up/v1/capture-contexts', captureContextRequest);
-      console.log('RESPONSE', response.data);
+      const captureContextRequest: CybersourceCaptureContext = {
+        clientVersion: '0.23',
+        targetOrigins: ['https://joelfickson.gh.srv.us'], //TODO:: Make this dynamic or insert into config
+        allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'],
+        allowedPaymentTypes: ['PANENTRY', 'CLICKTOPAY', 'GOOGLEPAY', 'APPLEPAY'],
+        country: request.country || 'US',
+        locale: 'en_US',
+        captureMandate: {
+          billingType: 'FULL',
+          requestEmail: true,
+          requestPhone: true,
+          requestShipping: true,
+          showAcceptedNetworkIcons: true,
+        },
+        orderInformation: {
+          amountDetails: {
+            totalAmount: request.totalAmount,
+            currency: request.currency,
+          },
+        },
+      };
 
-      console.log('Capture Context Response:', {
-        statusCode: response.statusCode,
-        headers: response.headers,
-        data: response.data,
-      });
+      console.log('captureContextRequest', captureContextRequest);
+
+      const response = await this.cybersourceClient.post<string>('/up/v1/capture-contexts', captureContextRequest);
+      appLogger.info(
+        {
+          statusCode: response.statusCode,
+          headers: response.headers,
+          data: response.data,
+        },
+        'Capture Context Response',
+      );
 
       return response.data;
     } catch (error) {
-      console.error('Capture Context Error:', {
-        message: error instanceof Error ? error.message : 'Unknown error',
-        error,
-      });
+      appLogger.error(
+        {
+          message: error instanceof Error ? error.message : 'Unknown error',
+          error,
+        },
+        'Capture Context Error',
+      );
       throw error;
     }
   }
@@ -164,17 +168,31 @@ export class CybersourcePaymentService extends AbstractPaymentService {
         'MEEZA',
       ],
       allowedPaymentTypes: ['GOOGLEPAY'],
+      country: 'US',
+      locale: 'en_US',
+      captureMandate: {
+        billingType: 'FULL',
+        requestEmail: true,
+        requestPhone: true,
+        requestShipping: true,
+        showAcceptedNetworkIcons: true,
+      },
+      orderInformation: {
+        amountDetails: {
+          totalAmount: '1.00',
+          currency: 'USD',
+        },
+      },
     };
 
     try {
       const response = await this.cybersourceClient.post<string>('/microform/v2/sessions', captureContextRequest);
-
       return response.data;
     } catch (error) {
-      console.error('Capture Context Error:', {
-        message: error instanceof Error ? error.message : 'Unknown error',
-        error,
-      });
+      appLogger.error(
+        { message: error instanceof Error ? error.message : 'Unknown error', error },
+        'Capture Context Error',
+      );
       throw error;
     }
   }

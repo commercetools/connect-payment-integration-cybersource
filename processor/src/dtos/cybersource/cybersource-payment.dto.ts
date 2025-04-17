@@ -21,6 +21,15 @@ export const ApiResponseSchema = Type.Object({
 export const ErrorResponseSchema = Type.Object({
   error: Type.String(),
   message: Type.String(),
+  errors: Type.Optional(
+    Type.Array(
+      Type.Object({
+        code: Type.String(),
+        message: Type.String(),
+        field: Type.Optional(Type.String()),
+      }),
+    ),
+  ),
 });
 
 /**
@@ -66,7 +75,7 @@ export const PaymentInformationSchema = Type.Object({
  */
 export const PaymentResponseSchema = Type.Object({
   submitTimeUtc: Type.String(),
-  paymentOptions: PaymentOptionsSchema,
+  paymentOptions: Type.Array(Type.String()),
   paymentInformation: PaymentInformationSchema,
   id: Type.String(),
   message: Type.String(),
@@ -75,26 +84,117 @@ export const PaymentResponseSchema = Type.Object({
 
 // Type exports
 export type ApiResponseHeadersDTO = Static<typeof ApiResponseHeadersSchema>;
-
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type ApiResponseDTO<T> = Static<typeof ApiResponseSchema>;
 export type ErrorResponseDTO = Static<typeof ErrorResponseSchema>;
-export type PaymentResourceDTO = Static<typeof PaymentResourceSchema>;
-export type PaymentOptionsDTO = Static<typeof PaymentOptionsSchema>;
-export type PaymentMethodDTO = Static<typeof PaymentMethodSchema>;
-export type PaymentTypeDTO = Static<typeof PaymentTypeSchema>;
-export type PaymentInformationDTO = Static<typeof PaymentInformationSchema>;
+
 export type PaymentResponseDTO = Static<typeof PaymentResponseSchema>;
 
-export interface CybersourcePaymentRequest {
+export const CaptureContextBillToSchema = Type.Object({
+  address1: Type.Optional(Type.String()),
+  address2: Type.Optional(Type.String()),
+  address3: Type.Optional(Type.String()),
+  address4: Type.Optional(Type.String()),
+  administrativeArea: Type.Optional(Type.String()),
+  buildingNumber: Type.Optional(Type.String()),
+  country: Type.Optional(Type.String()),
+  district: Type.Optional(Type.String()),
+  locality: Type.Optional(Type.String()),
+  postalCode: Type.Optional(Type.String()),
+});
+
+export const CaptureContextCompanySchema = Type.Object({
+  name: Type.Optional(Type.String()),
+  address1: Type.Optional(Type.String()),
+  address2: Type.Optional(Type.String()),
+  address3: Type.Optional(Type.String()),
+  address4: Type.Optional(Type.String()),
+  administrativeArea: Type.Optional(Type.String()),
+  buildingNumber: Type.Optional(Type.String()),
+  country: Type.Optional(Type.String()),
+  district: Type.Optional(Type.String()),
+  locality: Type.Optional(Type.String()),
+  postalCode: Type.Optional(Type.String()),
+  email: Type.Optional(Type.String()),
+  firstName: Type.Optional(Type.String()),
+  lastName: Type.Optional(Type.String()),
+  middleName: Type.Optional(Type.String()),
+  nameSuffix: Type.Optional(Type.String()),
+  title: Type.Optional(Type.String()),
+  phoneNumber: Type.Optional(Type.String()),
+  phoneType: Type.Optional(Type.String()),
+});
+
+export const CaptureContextShipToSchema = Type.Object({
+  address1: Type.Optional(Type.String()),
+  address2: Type.Optional(Type.String()),
+  address3: Type.Optional(Type.String()),
+  address4: Type.Optional(Type.String()),
+  administrativeArea: Type.Optional(Type.String()),
+  buildingNumber: Type.Optional(Type.String()),
+  country: Type.Optional(Type.String()),
+  district: Type.Optional(Type.String()),
+  locality: Type.Optional(Type.String()),
+  postalCode: Type.Optional(Type.String()),
+  firstName: Type.Optional(Type.String()),
+  lastName: Type.Optional(Type.String()),
+});
+
+export const CaptureContextAmountDetailsSchema = Type.Object({
+  totalAmount: Type.String(),
+  currency: Type.String(),
+  country: Type.Optional(Type.String()),
+});
+
+export type CaptureContextAmountDetailsSchemaType = Static<typeof CaptureContextAmountDetailsSchema>;
+
+export const CaptureContextOrderInformationSchema = Type.Object({
+  amountDetails: CaptureContextAmountDetailsSchema,
+  billTo: Type.Optional(CaptureContextBillToSchema),
+  company: Type.Optional(CaptureContextCompanySchema),
+  shipTo: Type.Optional(CaptureContextShipToSchema),
+});
+
+export const CaptureContextCaptureMandateSchema = Type.Object({
+  billingType: Type.String(),
+  requestEmail: Type.Boolean(),
+  requestPhone: Type.Boolean(),
+  requestShipping: Type.Boolean(),
+  shipToCountries: Type.Optional(Type.Array(Type.String())),
+  showAcceptedNetworkIcons: Type.Boolean(),
+  requestSaveCard: Type.Optional(Type.Boolean()),
+  comboCard: Type.Optional(Type.Boolean()),
+});
+
+export const CaptureContextTransientTokenResponseOptionsSchema = Type.Object({
+  includeCardPrefix: Type.Optional(Type.Boolean()),
+});
+
+export const CaptureContextRequestSchema = Type.Object({
+  clientVersion: Type.String(),
+  targetOrigins: Type.Array(Type.String()),
+  allowedCardNetworks: Type.Array(Type.String()),
+  allowedPaymentTypes: Type.Array(Type.String()),
+  country: Type.String(),
+  locale: Type.String(),
+  captureMandate: CaptureContextCaptureMandateSchema,
+  orderInformation: CaptureContextOrderInformationSchema,
+  transientTokenResponseOptions: Type.Optional(CaptureContextTransientTokenResponseOptionsSchema),
+});
+
+export type CaptureContextRequestDTO = Static<typeof CaptureContextRequestSchema>;
+
+export type CybersourceCaptureContext = CaptureContextRequestDTO;
+
+export type CybersourcePaymentRequest = {
   clientReferenceInformation: {
     code: string;
   };
   paymentInformation: {
     card: {
       number: string;
-      expirationMonth: string;
-      expirationYear: string;
+      expirationMonth?: string;
+      expirationYear?: string;
       securityCode?: string;
     };
   };
@@ -115,47 +215,13 @@ export interface CybersourcePaymentRequest {
       phoneNumber: string;
     };
   };
-}
+};
 
-export interface CybersourcePaymentResponse {
+export type CybersourcePaymentResponse = {
   id: string;
   status: string;
-  clientReferenceInformation: {
-    code: string;
+  processingInformation?: {
+    status?: string;
+    reasonCode?: string;
   };
-  orderInformation: {
-    amountDetails: {
-      totalAmount: string;
-      currency: string;
-    };
-  };
-  paymentInformation: {
-    card: {
-      number: string;
-      expirationMonth: string;
-      expirationYear: string;
-    };
-  };
-  processingInformation: {
-    status: string;
-    reasonCode: string;
-  };
-}
-
-export interface CybersourceCaptureContext {
-  clientVersion: string;
-  targetOrigins: string[];
-  allowedCardNetworks: string[];
-  allowedPaymentTypes: string[];
-  country?: string;
-  locale?: string;
-  captureMandate?: {
-    billingType?: string;
-    requestEmail?: boolean;
-    requestPhone?: boolean;
-    requestShipping?: boolean;
-    shipToCountries?: string[];
-    showAcceptedNetworkIcons?: boolean;
-  };
-  orderInformation?: CybersourcePaymentResponse['orderInformation'];
-}
+};
