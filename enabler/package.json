@@ -12,6 +12,7 @@
     "serve": "npm run build && serve public -l 3000 --cors"
   },
   "dependencies": {
+    "cybersource-rest-client": "^0.0.66",
     "serve": "14.2.4"
   },
   "devDependencies": {

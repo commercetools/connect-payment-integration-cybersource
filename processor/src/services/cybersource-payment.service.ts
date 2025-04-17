@@ -47,6 +47,25 @@ export class CybersourcePaymentService extends AbstractPaymentService {
       });
   }
 
+   /**
+   * Get payment options from Cybersource
+   *
+   * @returns Promise with payment options data
+   */
+   public async health(): Promise<PaymentResponseDTO> {
+    try {
+      const response = await this.cybersourceClient.get<PaymentResponseDTO>('/payments');
+      return response.data;
+    } catch (error: unknown) {
+      appLogger.error(
+        { error: error instanceof Error ? error.message : 'Unknown error' },
+        'Failed to fetch payment options',
+      );
+      //TODO:: Add real error handling
+      throw new Error('Unable to fetch payment options from Cybersource');
+    }
+  }
+
   /**
    * Get payment options from Cybersource
    *

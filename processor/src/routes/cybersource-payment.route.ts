@@ -18,6 +18,35 @@ export async function cybersourcePaymentRoutes(
   fastify: FastifyInstance,
   opts: FastifyPluginOptions & PaymentRoutesOptions,
 ) {
+
+  fastify.get<{ Reply: PaymentResponseDTO | ErrorResponseDTO }>(
+    '/',
+    {
+      schema: {
+        response: {
+          200: PaymentResponseSchema,
+          500: ErrorResponseSchema,
+        },
+      }
+    },
+    async (request, reply) => {
+      try {
+        const resp = await opts.paymentService.getPaymentOptions();
+        return reply.status(200).send(resp);
+      } catch (error) {
+        appLogger.error(
+          { error: error instanceof Error ? error.message : 'Unknown error' },
+          'Failed to fetch payment options',
+        );
+        const errorResponse: ErrorResponseDTO = {
+          error: 'Internal Server Error',
+          message: 'Failed to fetch payment options',
+        };
+        return reply.status(500).send(errorResponse);
+      }
+    },
+  );
+
   /**
    * Get available payment options from Cybersource
    */

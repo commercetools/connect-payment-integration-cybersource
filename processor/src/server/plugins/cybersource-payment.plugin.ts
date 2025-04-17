@@ -10,7 +10,7 @@ export default async function (server: FastifyInstance) {
   });
 
   await server.register(cybersourcePaymentRoutes, {
-    prefix: '/cybersource',
+    prefix: '/',
     paymentService: cybersourcePaymentService,
     sessionHeaderAuthHook: paymentSDK.sessionHeaderAuthHookFn,
   });

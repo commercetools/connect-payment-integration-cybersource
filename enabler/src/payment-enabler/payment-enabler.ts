@@ -65,6 +65,12 @@ export interface PaymentComponent {
   submit(): void;
 
   /**
+   * init payment
+   */
+  init(): void;
+
+
+  /**
    * Shows the validation for the payment component.
    */
   showValidation?(): void;
