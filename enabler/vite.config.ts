@@ -1,6 +1,8 @@
 import { resolve } from "path";
 import { defineConfig } from "vite";
 import cssInjectedByJsPlugin from "vite-plugin-css-injected-by-js";
+import tailwindcss from '@tailwindcss/vite'
+
 
 export default defineConfig({
   plugins: [
@@ -29,6 +31,7 @@ export default defineConfig({
         }
       },
     }),
+    tailwindcss(),
   ],
   server: {
     allowedHosts: ["joelfickson.gh.srv.us"]

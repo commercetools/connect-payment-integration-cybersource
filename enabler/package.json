@@ -12,7 +12,9 @@
     "serve": "npm run build && serve public -l 3000 --cors"
   },
   "dependencies": {
-    "serve": "14.2.4"
+    "@tailwindcss/vite": "^4.1.4",
+    "serve": "14.2.4",
+    "tailwindcss": "^4.1.4"
   },
   "devDependencies": {
     "@types/node": "22.13.10",
