@@ -2,7 +2,9 @@ import { resolve } from "path";
 import { defineConfig } from "vite";
 import cssInjectedByJsPlugin from "vite-plugin-css-injected-by-js";
 import tailwindcss from '@tailwindcss/vite'
+import dotenv from 'dotenv'
 
+dotenv.config()
 
 export default defineConfig({
   plugins: [
@@ -34,7 +36,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
-    allowedHosts: ["joelfickson.gh.srv.us"]
+    allowedHosts: [process.env.VITE_ALLOWED_HOST ?? "localhost"],
   },
   build: {
     outDir: resolve(__dirname, "public"),
