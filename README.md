@@ -143,7 +143,7 @@ Here you can see the details about various variables in configuration
 - `CYBERSOURCE_KEY_ID`: The API Key ID given by CyberSource plaform. It is used for authentication in CyberSource API.
 - `CYBERSOURCE_SECRET_KEY`: The Secret Key given by CyberSource plaform. It is used for authentication in CyberSource API.
 - `CYBERSOURCE_ENVIRONMENT`: The environment used by the CyberSource account. It can be either TEST or LIVE.
-- `CYBERSOURCE_TARGET_ORIGIN`: The URL of the merchant checkout page which is used to render CyberSource UI component. Its pattern should be a concatenation of both protocol and host name. e.g. `https://www.my-checkout-page.com`.
+- `CYBERSOURCE_TARGET_ORIGIN`: The hostname of the merchant checkout page which is used to render CyberSource UI component. e.g. `www.my-checkout-page.com`.
 
 ## Development
 

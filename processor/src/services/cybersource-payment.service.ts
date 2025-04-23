@@ -97,7 +97,7 @@ export class CybersourcePaymentService extends AbstractPaymentService {
       const targetOrigin = getConfig().cybersourceTargetOrigin as string;
       const captureContextRequest: CybersourceCaptureContext = {
         clientVersion: '0.23',
-        targetOrigins: [targetOrigin],
+        targetOrigins: [`https://${targetOrigin}`],
         allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'],
         allowedPaymentTypes: ['PANENTRY', 'CLICKTOPAY', 'GOOGLEPAY', 'APPLEPAY'],
         country: request.country || 'US',

@@ -36,7 +36,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
-    allowedHosts: [process.env.VITE_ALLOWED_HOST ?? "localhost"],
+    allowedHosts: [process.env.VITE_ALLOWED_HOST as string],
   },
   build: {
     outDir: resolve(__dirname, "public"),
