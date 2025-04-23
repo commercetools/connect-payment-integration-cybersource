@@ -81,8 +81,8 @@ export class CybersourcePaymentSDK {
             console.error('Error fetching payment components:', error);
             // Return default components if fetch fails
             return {
-                dropins: [{type: 'embedded'}],
-                components: [{type: 'card'}],
+                dropins: [{ type: 'embedded' }],
+                components: [{ type: 'card' }],
             };
         }
     }
@@ -526,7 +526,7 @@ export class CybersourcePaymentSDK {
 
             console.log('Initializing payment with request:', request);
 
-            const {clientLibrary, clientLibraryIntegrity, captureContext} =
+            const { clientLibrary, clientLibraryIntegrity, captureContext } =
                 await this.getCaptureContext(request);
 
             if (!clientLibrary || !captureContext) {
@@ -582,7 +582,7 @@ export class CybersourcePaymentSDK {
                         if (authForm && authForm instanceof HTMLFormElement) {
                             authForm.submit();
                         }
-                        onComplete({isSuccess: true, paymentReference: tt});
+                        onComplete({ isSuccess: true, paymentReference: tt });
                     })
                     .catch(function (error: Error) {
                         console.error("Payment error:", error);
