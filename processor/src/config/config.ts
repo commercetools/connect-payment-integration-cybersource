@@ -18,6 +18,7 @@ export const config = {
   cybersourceKeyId: process.env.CYBERSOURCE_KEY_ID,
   cyberSourceEnvironment: process.env.CYBERSOURCE_ENVIRONMENT,
   cybersourceMerchantId: process.env.CYBERSOURCE_MERCHANT_ID,
+  cybersourceTargetOrigin: process.env.CYBERSOURCE_TARGET_ORIGIN,
 };
 
 export const getConfig = () => {

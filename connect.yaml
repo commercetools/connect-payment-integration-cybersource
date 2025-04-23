@@ -35,6 +35,16 @@ deployAs:
           description: JWT Issuer for jwt validation (example - https://mc-api.europe-west1.gcp.commercetools.com)
           required: true
           default: https://mc-api.europe-west1.gcp.commercetools.com
+        - key: CYBERSOURCE_MERCHANT_ID
+          description: Cybersource merchant ID
+          required: true  
+        - key: CYBERSOURCE_TARGET_ORIGIN
+          description: Cybersource target origin
+          required: true  
+        - key: CYBERSOURCE_ENVIRONMENT
+          description: Cybersource environment
+          required: true
+          default: test
       securedConfiguration:
         - key: CTP_CLIENT_SECRET
           description: commercetools client secret
@@ -45,10 +55,4 @@ deployAs:
         - key: CYBERSOURCE_SECRET_KEY
           description: Cybersource secret key
           required: true
-        - key: CYBERSOURCE_MERCHANT_ID
-          description: Cybersource merchant ID
-          required: true
-        - key: CYBERSOURCE_ENVIRONMENT
-          description: Cybersource environment
-          required: true
-          default: test
+

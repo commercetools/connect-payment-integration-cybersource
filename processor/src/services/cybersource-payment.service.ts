@@ -94,9 +94,10 @@ export class CybersourcePaymentService extends AbstractPaymentService {
 
   async getUnifiedCheckoutCaptureContext(request: CaptureContextAmountDetailsSchemaType): Promise<string> {
     try {
+      const targetOrigin = getConfig().cybersourceTargetOrigin as string;
       const captureContextRequest: CybersourceCaptureContext = {
         clientVersion: '0.23',
-        targetOrigins: ['https://joelfickson.gh.srv.us'], //TODO:: Make this dynamic or insert into config
+        targetOrigins: [`https://${targetOrigin}`],
         allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX'],
         allowedPaymentTypes: ['PANENTRY', 'CLICKTOPAY', 'GOOGLEPAY', 'APPLEPAY'],
         country: request.country || 'US',
