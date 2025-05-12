@@ -36,7 +36,10 @@ export class CybersourceClient {
   private readonly cybersourceSecretKey: string;
 
   constructor(config: CybersourceConfig) {
-    console.log('config', config);
+    const sanitizedConfig = { ...config, cybersourceKeyId: undefined, cybersourceSecretKey: undefined };
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('config', sanitizedConfig);
+    }
     this.merchantId = config.merchantId;
     this.cybersourceKeyId = config.cybersourceKeyId;
     this.cybersourceSecretKey = config.cybersourceSecretKey;
