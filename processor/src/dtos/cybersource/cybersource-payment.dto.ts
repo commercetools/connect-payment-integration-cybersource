@@ -103,6 +103,12 @@ export const CaptureContextBillToSchema = Type.Object({
   postalCode: Type.Optional(Type.String()),
 });
 
+export const CapturePaymentRequestSchema = Type.Object({
+  transient_token: Type.String(),
+});
+
+export type CapturePaymentRequestDTO = Static<typeof CapturePaymentRequestSchema>;
+
 export const CaptureContextCompanySchema = Type.Object({
   name: Type.Optional(Type.String()),
   address1: Type.Optional(Type.String()),
@@ -144,6 +150,21 @@ export const CaptureContextAmountDetailsSchema = Type.Object({
   totalAmount: Type.String(),
   currency: Type.String(),
   country: Type.Optional(Type.String()),
+  billTo: Type.Optional(
+    Type.Object({
+      firstName: Type.Optional(Type.String()),
+      lastName: Type.Optional(Type.String()),
+      address1: Type.Optional(Type.String()),
+      address2: Type.Optional(Type.String()),
+      address3: Type.Optional(Type.String()),
+      locality: Type.Optional(Type.String()),
+      administrativeArea: Type.Optional(Type.String()),
+      postalCode: Type.Optional(Type.String()),
+      country: Type.Optional(Type.String()),
+      phoneNumber: Type.Optional(Type.String()),
+      email: Type.Optional(Type.String()),
+    }),
+  ),
 });
 
 export type CaptureContextAmountDetailsSchemaType = Static<typeof CaptureContextAmountDetailsSchema>;
@@ -181,6 +202,27 @@ export const CaptureContextRequestSchema = Type.Object({
   orderInformation: CaptureContextOrderInformationSchema,
   transientTokenResponseOptions: Type.Optional(CaptureContextTransientTokenResponseOptionsSchema),
 });
+
+export const ProcessPaymentRequestSchema = Type.Object({
+  transientToken: Type.String(),
+  billTo: Type.Optional(
+    Type.Object({
+      firstName: Type.Optional(Type.String()),
+      lastName: Type.Optional(Type.String()),
+      address1: Type.Optional(Type.String()),
+      address2: Type.Optional(Type.String()),
+      address3: Type.Optional(Type.String()),
+      locality: Type.Optional(Type.String()),
+      administrativeArea: Type.Optional(Type.String()),
+      postalCode: Type.Optional(Type.String()),
+      country: Type.Optional(Type.String()),
+      phoneNumber: Type.Optional(Type.String()),
+      email: Type.Optional(Type.String()),
+    }),
+  ),
+});
+
+export type ProcessPaymentRequestDTO = Static<typeof ProcessPaymentRequestSchema>;
 
 export type CaptureContextRequestDTO = Static<typeof CaptureContextRequestSchema>;
 

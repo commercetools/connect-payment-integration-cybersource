@@ -1,4 +1,4 @@
-import { CommercetoolsProduct } from "@/dtos/commercetools.dto.ts";
+import { Product } from "@commercetools/platform-sdk";
 
 /**
  * Represents a CybersourcePaymentSDK SDK.
@@ -566,7 +566,7 @@ export class CybersourcePaymentSDK {
 
         const productsData = await productsResponse.json();
 
-        const allProducts = productsData.results as CommercetoolsProduct[]
+        const allProducts = productsData.results as Product[]
 
 
         return allProducts.map((product) => product.masterData.current)
