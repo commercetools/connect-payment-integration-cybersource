@@ -1,268 +1,648 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<head>
+    <meta charset="UTF-8"/>
+    <link href="/vite.svg" rel="icon" type="image/svg+xml"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Cybersource Payment Integration</title>
-    <link rel="stylesheet" href="/index.css">
+    <link href="/index.css" rel="stylesheet">
     <script>
-      var __VITE_CTP_AUTH_URL__ = !'%VITE_CTP_AUTH_URL%'.startsWith('%') && '%VITE_CTP_AUTH_URL%';
-      var __VITE_CTP_API_URL__ = !'%VITE_CTP_API_URL%'.startsWith('%') && '%VITE_CTP_API_URL%';
-      var __VITE_CTP_SESSION_URL__ = !'%VITE_CTP_SESSION_URL%'.startsWith('%') && '%VITE_CTP_SESSION_URL%';
-      var __VITE_CTP_CLIENT_ID__ = !'%VITE_CTP_CLIENT_ID%'.startsWith('%') && '%VITE_CTP_CLIENT_ID%';
-      var __VITE_CTP_CLIENT_SECRET__ = !'%VITE_CTP_CLIENT_SECRET%'.startsWith('%') && '%VITE_CTP_CLIENT_SECRET%';
-      var __VITE_CTP_PROJECT_KEY__ = !'%VITE_CTP_PROJECT_KEY%'.startsWith('%') && '%VITE_CTP_PROJECT_KEY%';
-      var __VITE_PROCESSOR_URL__ = !'%VITE_PROCESSOR_URL%'.startsWith('%') && '%VITE_PROCESSOR_URL%';
+        var __VITE_CTP_AUTH_URL__ = !'%VITE_CTP_AUTH_URL%'.startsWith('%') && '%VITE_CTP_AUTH_URL%';
+        var __VITE_CTP_API_URL__ = !'%VITE_CTP_API_URL%'.startsWith('%') && '%VITE_CTP_API_URL%';
+        var __VITE_CTP_SESSION_URL__ = !'%VITE_CTP_SESSION_URL%'.startsWith('%') && '%VITE_CTP_SESSION_URL%';
+        var __VITE_CTP_CLIENT_ID__ = !'%VITE_CTP_CLIENT_ID%'.startsWith('%') && '%VITE_CTP_CLIENT_ID%';
+        var __VITE_CTP_CLIENT_SECRET__ = !'%VITE_CTP_CLIENT_SECRET%'.startsWith('%') && '%VITE_CTP_CLIENT_SECRET%';
+        var __VITE_CTP_PROJECT_KEY__ = !'%VITE_CTP_PROJECT_KEY%'.startsWith('%') && '%VITE_CTP_PROJECT_KEY%';
+        var __VITE_PROCESSOR_URL__ = !'%VITE_PROCESSOR_URL%'.startsWith('%') && '%VITE_PROCESSOR_URL%';
     </script>
     <script src="../dev-utils/session.js"></script>
+    <script>
+        // Fallback getSessionId function if not defined in session.js
+        if (typeof getSessionId !== 'function') {
+            window.getSessionId = async function(cartId) {
+                console.log("Getting session ID for cart:", cartId);
+                return `session-${cartId}-${Date.now()}`;
+            };
+        }
+    </script>
     <style>
-      .step-container {
-        display: none;
-      }
-      .step-container.active {
-        display: block;
-      }
+        .step-container {
+            display: none;
+        }
+
+        .step-container.active {
+            display: block;
+        }
     </style>
-  </head>
-  <body class="bg-gray-50 min-h-screen">
-    <main role="main">
-      <section class="bg-gradient-to-r from-indigo-600 to-indigo-700 shadow-lg">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<main role="main">
+    <section class="bg-gradient-to-r from-indigo-600 to-indigo-700 shadow-lg">
         <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-          <div class="text-center">
-            <h1 class="text-4xl font-bold text-white">Cybersource Payment Integration</h1>
-          </div>
+            <div class="text-center">
+                <h1 class="text-4xl font-bold text-white">Cybersource Payment Integration</h1>
+            </div>
         </div>
-      </section>
+    </section>
 
-      <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-        <div id="errors-output" role="alert" class="text-red-600 mb-4 text-center font-medium"></div>
+    <div class="text-red-600 mb-4 mt-4 text-center font-medium" id="errors-output" role="alert"></div>
+    <div class="text-green-600 mb-4 mt-4 text-center font-medium" id="success-output" role="alert"></div>
 
-        <div id="step-welcome" class="step-container active">
-          <div class="text-center max-w-3xl mx-auto">
-            <h2 class="text-3xl font-bold text-gray-900 mb-4">Welcome to Cybersource Payment Demo</h2>
-            <p class="text-lg text-gray-600 mb-12">This demo will guide you through the payment process using Cybersource integration.</p>
+    <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col md:flex-row gap-6">
+            <div class="md:w-3/5">
+                <h2 class="text-2xl font-bold text-gray-900 mb-4">Available Products</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6" id="products-grid">
+                </div>
+            </div>
+
+            <div class="md:w-2/5">
+                <div class="step-container active" id="step-cart">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-900 mb-4">Your Shopping Cart</h2>
+                        <div class="bg-white shadow-xl rounded-lg overflow-hidden">
+                            <div class="px-6 py-4">
+                                <dl class="grid grid-cols-2 gap-4">
+                                    <div class="space-y-1">
+                                        <dt class="text-sm font-medium text-gray-500">Cart ID</dt>
+                                        <dd class="text-md font-semibold text-gray-900 break-all" id="cartId"></dd>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <dt class="text-sm font-medium text-gray-500">Currency</dt>
+                                        <dd class="text-md font-semibold text-gray-900" id="cartCurrency"></dd>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <dt class="text-sm font-medium text-gray-500">Country</dt>
+                                        <dd class="text-md font-semibold text-gray-900" id="cartCountry"></dd>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <dt class="text-sm font-medium text-gray-500">Amount</dt>
+                                        <dd class="text-md font-semibold text-gray-900" id="cartAmount"></dd>
+                                    </div>
+                                </dl>
+                                <div class="mt-4">
+                                    <h3 class="text-lg font-semibold text-gray-900 mb-2">Cart Items</h3>
+                                    <div id="cart-items" class="space-y-3">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
+                                <button class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150 ease-in-out"
+                                        id="checkoutBtn">
+                                    Proceed to Checkout
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="step-container" id="step-payment">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-900 mb-4">Payment</h2>
+                        <div class="bg-white shadow-xl rounded-lg overflow-hidden">
+                            <div class="px-6 py-4">
+                                <h3 class="text-xl font-semibold text-gray-900 mb-4">Billing Information</h3>
+                                <div class="bg-gray-50 rounded-lg p-4 mb-4">
+                                    <form id="billingForm" class="space-y-3">
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label for="firstName" class="block text-sm font-medium text-gray-700">First Name</label>
+                                                <input type="text" id="firstName" name="firstName" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                            </div>
+                                            <div>
+                                                <label for="lastName" class="block text-sm font-medium text-gray-700">Last Name</label>
+                                                <input type="text" id="lastName" name="lastName" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                            </div>
+                                        </div>
+                                        
+                                        <div>
+                                            <label for="email" class="block text-sm font-medium text-gray-700">Email</label>
+                                            <input type="email" id="email" name="email" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                        </div>
+                                        
+                                        <div>
+                                            <label for="phoneNumber" class="block text-sm font-medium text-gray-700">Phone Number</label>
+                                            <input type="tel" id="phoneNumber" name="phoneNumber" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                        </div>
+                                        
+                                        <div>
+                                            <label for="address1" class="block text-sm font-medium text-gray-700">Address Line 1</label>
+                                            <input type="text" id="address1" name="address1" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                        </div>
+                                        
+                                        <div>
+                                            <label for="address2" class="block text-sm font-medium text-gray-700">Address Line 2 (Optional)</label>
+                                            <input type="text" id="address2" name="address2" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                        </div>
+                                        
+                                        <div>
+                                            <label for="address3" class="block text-sm font-medium text-gray-700">Address Line 3 (Optional)</label>
+                                            <input type="text" id="address3" name="address3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                        </div>
+                                        
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label for="locality" class="block text-sm font-medium text-gray-700">City</label>
+                                                <input type="text" id="locality" name="locality" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                            </div>
+                                            <div>
+                                                <label for="administrativeArea" class="block text-sm font-medium text-gray-700">State/Province</label>
+                                                <input type="text" id="administrativeArea" name="administrativeArea" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label for="postalCode" class="block text-sm font-medium text-gray-700">Postal Code</label>
+                                                <input type="text" id="postalCode" name="postalCode" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                            </div>
+                                            <div>
+                                                <label for="country" class="block text-sm font-medium text-gray-700">Country</label>
+                                                <select id="country" name="country" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                    <option value="">Select Country</option>
+                                                    <option value="US">United States</option>
+                                                    <option value="CA">Canada</option>
+                                                    <option value="GB">United Kingdom</option>
+                                                    <option value="DE">Germany</option>
+                                                    <option value="FR">France</option>
+                                                    <option value="ES">Spain</option>
+                                                    <option value="IT">Italy</option>
+                                                    <option value="AU">Australia</option>
+                                                    <option value="JP">Japan</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+                                
+                                <div id="buttonPaymentListContainer"></div>
+                                <form id="authForm">
+                                    <input id="transientToken" name="transientToken" type="hidden">
+                                    <input id="captureContext" name="captureContext" type="hidden">
+                                    <div class="mt-4">
+                                        <button type="button" id="completePaymentBtn" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out">
+                                            Complete Payment
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script type="module">
+    import {CybersourcePaymentSDK} from "/src/cybersource-payment-s-d-k.ts";
+    import {getProducts} from "/src/coco/products.ts";
+    import {
+        createCart, 
+        getCart, 
+        addLineItem, 
+        hasCart, 
+        getCurrentCartId
+    } from "/src/coco/cart.ts";
+
+    if (!CybersourcePaymentSDK.prototype.showStep) {
+        CybersourcePaymentSDK.prototype.showStep = function(stepId) {
+            document.querySelectorAll('.step-container').forEach(container => {
+                container.classList.remove('active');
+            });
             
-            <div class="bg-white shadow-xl rounded-lg overflow-hidden">
-              <div class="px-8 py-6 bg-gradient-to-b from-gray-50 to-white">
-                <h3 class="text-xl font-semibold text-gray-900 mb-6">Create Your Cart</h3>
-                <form id="cartForm" class="space-y-8">
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="space-y-2">
-                      <label for="currency" class="block text-sm font-medium text-gray-700">Currency</label>
-                      <div class="relative">
-                        <select id="currency" name="currency" required 
-                          class="block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-lg shadow-sm transition duration-150 ease-in-out">
-                          <option value="">Select Currency</option>
-                          <option value="USD">USD - US Dollar</option>
-                          <option value="EUR">EUR - Euro</option>
-                          <option value="GBP">GBP - British Pound</option>
-                        </select>
-                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
-                          <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                          </svg>
-                        </div>
-                      </div>
-                    </div>
+            const targetStep = document.getElementById(stepId);
+            if (targetStep) {
+                targetStep.classList.add('active');
+            } else {
+                console.error(`Step container with ID '${stepId}' not found`);
+            }
+        };
+    }
 
-                    <div class="space-y-2">
-                      <label for="country" class="block text-sm font-medium text-gray-700">Country</label>
-                      <div class="relative">
-                        <select id="country" name="country" required 
-                          class="block w-full pl-3 pr-10 py-3 text-base border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-lg shadow-sm transition duration-150 ease-in-out">
-                          <option value="">Select Country</option>
-                          <option value="US">United States</option>
-                          <option value="DE">Germany</option>
-                          <option value="ES">Spain</option>
-                        </select>
-                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
-                          <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                          </svg>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="space-y-2">
-                    <label for="amount" class="block text-sm font-medium text-gray-700">Amount</label>
-                    <div class="relative rounded-lg shadow-sm">
-                      <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <span class="text-gray-500 sm:text-sm" id="currency-symbol">$</span>
-                      </div>
-                      <input type="number" name="amount" id="amount" required min="0.01" step="0.01"
-                        class="block w-full pl-7 pr-12 py-3 text-base border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-lg transition duration-150 ease-in-out"
-                        placeholder="0.00">
-                      <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                        <span class="text-gray-500 sm:text-sm" id="currency-code">USD</span>
-                      </div>
-                    </div>
-                  </div>
-                </form>
-              </div>
-              
-              <div class="px-8 py-6 bg-gray-50 border-t border-gray-200">
-                <button id="createCartBtn" 
-                  class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out">
-                  Create Cart
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div id="step-cart" class="step-container">
-          <div class="max-w-3xl mx-auto">
-            <h2 class="text-3xl font-bold text-gray-900 mb-8 text-center">Cart Details</h2>
-            <div class="bg-white shadow-xl rounded-lg overflow-hidden">
-              <div class="px-8 py-6">
-                <dl class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div class="space-y-1">
-                    <dt class="text-sm font-medium text-gray-500">Cart ID</dt>
-                    <dd id="cartId" class="text-lg font-semibold text-gray-900 break-all"></dd>
-                  </div>
-                  <div class="space-y-1">
-                    <dt class="text-sm font-medium text-gray-500">Currency</dt>
-                    <dd id="cartCurrency" class="text-lg font-semibold text-gray-900"></dd>
-                  </div>
-                  <div class="space-y-1">
-                    <dt class="text-sm font-medium text-gray-500">Country</dt>
-                    <dd id="cartCountry" class="text-lg font-semibold text-gray-900"></dd>
-                  </div>
-                  <div class="space-y-1">
-                    <dt class="text-sm font-medium text-gray-500">Amount</dt>
-                    <dd id="cartAmount" class="text-lg font-semibold text-gray-900"></dd>
-                  </div>
-                </dl>
-              </div>
-              <div class="px-8 py-6 bg-gray-50 border-t border-gray-200">
-                <button id="checkoutBtn" 
-                  class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150 ease-in-out">
-                  Proceed to Checkout
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div id="step-payment" class="step-container">
-          <div class="max-w-3xl mx-auto">
-            <h2 class="text-3xl font-bold text-gray-900 mb-8 text-center">Payment</h2>
-            <div class="bg-white shadow-xl rounded-lg overflow-hidden">
-              <div class="px-8 py-6">
-                <div id="buttonPaymentListContainer"></div>
-                <form id="authForm">
-                  <input type="hidden" id="transientToken" name="transientToken">
-                  <input type="hidden" id="captureContext" name="captureContext">
-                </form>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </main>
-
-    <script type="module">
-      import { CybersourcePaymentSDK } from "/src/cybersource-payment-s-d-k.ts";
-
-      document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
         const sdk = new CybersourcePaymentSDK({
-          environment: 'test'
+            environment: 'test'
+        });
+
+        const productsGrid = document.getElementById("products-grid");
+        const successOutput = document.getElementById("success-output");
+        const errorOutput = document.getElementById("errors-output");
+        
+        const showError = (message) => {
+            errorOutput.textContent = message;
+            errorOutput.style.display = "block";
+            successOutput.style.display = "none";
+            setTimeout(() => {
+                errorOutput.style.display = "none";
+            }, 5000);
+        };
+
+        const showSuccess = (message) => {
+            successOutput.textContent = message;
+            successOutput.style.display = "block";
+            errorOutput.style.display = "none";
+            setTimeout(() => {
+                successOutput.style.display = "none";
+            }, 5000);
+        };
+
+        const refreshCart = async () => {
+            try {
+                const cart = await getCart();
+                
+                document.getElementById("cartId").textContent = cart.id;
+                document.getElementById("cartCurrency").textContent = cart.totalPrice.currencyCode;
+                document.getElementById("cartCountry").textContent = cart.country || "N/A";
+                
+                const totalAmount = cart.totalPrice.centAmount / 100;
+                document.getElementById("cartAmount").textContent = 
+                    new Intl.NumberFormat(undefined, {
+                        style: 'currency', 
+                        currency: cart.totalPrice.currencyCode
+                    }).format(totalAmount);
+                
+                const cartItemsContainer = document.getElementById("cart-items");
+                cartItemsContainer.innerHTML = "";
+                
+                if (cart.lineItems && cart.lineItems.length > 0) {
+                    cart.lineItems.forEach(item => {
+                        const itemElement = document.createElement("div");
+                        itemElement.className = "flex justify-between items-center p-3 border border-gray-200 rounded-lg";
+                        
+                        const itemPrice = item.price.value.centAmount / 100;
+                        const formattedPrice = new Intl.NumberFormat(undefined, {
+                            style: 'currency', 
+                            currency: item.price.value.currencyCode
+                        }).format(itemPrice);
+                        
+                        let itemName = 'Product';
+                        if (typeof item.name === 'string') {
+                            itemName = item.name;
+                        } else if (item.name && typeof item.name === 'object') {
+                            itemName = item.name['en-US'] || Object.values(item.name)[0] || 'Product';
+                        }
+                        
+                        itemElement.innerHTML = `
+                            <div>
+                                <h4 class="font-semibold text-gray-900">${itemName}</h4>
+                                <p class="text-sm text-gray-600">Quantity: ${item.quantity}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="font-semibold text-gray-900">${formattedPrice}</p>
+                                <p class="text-sm text-gray-600">Total: ${
+                                    new Intl.NumberFormat(undefined, {
+                                        style: 'currency', 
+                                        currency: item.price.value.currencyCode
+                                    }).format(itemPrice * item.quantity)
+                                }</p>
+                            </div>
+                        `;
+                        
+                        cartItemsContainer.appendChild(itemElement);
+                    });
+                } else {
+                    cartItemsContainer.innerHTML = `
+                        <p class="text-gray-500 italic">Your cart is empty</p>
+                    `;
+                }
+                
+              
+                if (!document.getElementById('step-cart').classList.contains('active')) {
+                    sdk.showStep('step-cart');
+                }
+                
+            } catch (error) {
+                console.error("Error refreshing cart:", error);
+                if (error.message.includes("No cart found") || error.message.includes("Cart not found")) {
+                    try {
+                        await createDefaultCart();
+                        await refreshCart();
+                    } catch (cartError) {
+                        console.error("Failed to create default cart:", cartError);
+                        showError("There was an issue with your cart. Please try again.");
+                    }
+                } else {
+                    showError("Failed to refresh cart information: " + error.message);
+                }
+            }
+        };
+        
+        const createDefaultCart = async () => {
+            const currency = "USD";
+            const country = "US";
+            const cart = await createCart(currency, country);
+            console.log("Created default cart:", cart);
+            showSuccess("Created a new shopping cart for you!");
+            return cart;
+        };
+
+        const addProductToCart = async (productId, variantId) => {
+            console.log("addProductToCart called with:", { productId, variantId });
+            
+            try {
+              
+                if (!hasCart()) {
+                    console.log("No cart found, creating a default one");
+                    await createDefaultCart();
+                }
+                
+                console.log("Adding product to cart:", { productId, variantId });
+                const updatedCart = await addLineItem(productId, variantId, 1);
+                console.log("Product added successfully, updated cart:", updatedCart);
+                
+                showSuccess("Product added to cart successfully!");
+                
+                await refreshCart();
+                
+            } catch (error) {
+                console.error("Error adding product to cart:", error);
+                showError("Failed to add product to cart: " + error.message);
+                
+                if (error.message.includes("Cart not found") || error.message.includes("No cart found")) {
+                    try {
+                        await createDefaultCart();
+                        await addLineItem(productId, variantId, 1);
+                        showSuccess("Product added to cart successfully!");
+                        await refreshCart();
+                    } catch (retryError) {
+                        console.error("Failed to retry adding product:", retryError);
+                        showError("There was an issue with your cart. Please try again.");
+                    }
+                }
+            }
+        };
+
+        const loadProducts = async () => {
+            try {
+                const products = await getProducts();
+                console.log("Products loaded:", products ? products.length : 0);
+                
+                productsGrid.innerHTML = "";
+                
+                if (products && products.length > 0) {
+                    console.log("Processing products...");
+                    products.forEach((product, index) => {
+                        console.log(`Processing product ${index + 1}/${products.length}:`, product.id);
+                        
+                        // Access product data through the masterData.current path
+                        if (!product.masterData || !product.masterData.current) {
+                            console.warn("Product has invalid structure:", product.id);
+                            return;
+                        }
+                        
+                        const productData = product.masterData.current;
+                        
+                        if (!productData.name) {
+                            console.warn("Product has no name:", product.id);
+                            return;
+                        }
+                        
+                        const name = productData.name['en-US'] || 
+                                     Object.values(productData.name)[0] || 
+                                     'Product';
+                        
+                        const masterVariant = productData.masterVariant;
+                        
+                        if (!masterVariant || !masterVariant.prices || masterVariant.prices.length === 0) {
+                            console.warn("Product has no valid prices:", product.id);
+                            return; 
+                        }
+                        
+                        console.log(`Creating card for product: ${name}`);
+                        
+                        const price = masterVariant.prices[0].value.centAmount / 100;
+                        const currency = masterVariant.prices[0].value.currencyCode;
+                        
+                        let displayPrice = price;
+                        let displayOriginalPrice = null;
+                        
+                        if (masterVariant.prices[0].discounted) {
+                            displayPrice = masterVariant.prices[0].discounted.value.centAmount / 100;
+                            displayOriginalPrice = price;
+                        }
+                        
+                        const productCard = document.createElement("div");
+                        productCard.className = "bg-white rounded-lg shadow-md overflow-hidden";
+                        
+                        const cardContent = document.createElement("div");
+                        cardContent.className = "p-4";
+                        
+                        const imageContainer = document.createElement("div");
+                        imageContainer.className = "flex justify-center";
+                        
+                        let imageUrl = '/vite.svg'; 
+                        if (masterVariant.images && masterVariant.images.length > 0) {
+                            imageUrl = masterVariant.images[0].url;
+                        }
+                        
+                        const image = document.createElement("img");
+                        image.src = imageUrl;
+                        image.alt = name;
+                        image.className = "h-48 object-contain";
+                        imageContainer.appendChild(image);
+                        
+                        const title = document.createElement("h3");
+                        title.className = "mt-4 text-lg font-semibold text-gray-900";
+                        title.textContent = name;
+                        
+                        const priceContainer = document.createElement("p");
+                        priceContainer.className = "mt-2 text-gray-600";
+                        
+                        if (displayOriginalPrice) {
+                            const originalPrice = document.createElement("span");
+                            originalPrice.className = "line-through text-gray-500";
+                            originalPrice.textContent = new Intl.NumberFormat(undefined, {
+                                style: 'currency', currency
+                            }).format(displayOriginalPrice);
+                            
+                            const discountedPrice = document.createElement("span");
+                            discountedPrice.className = "font-bold text-red-600 ml-2";
+                            discountedPrice.textContent = new Intl.NumberFormat(undefined, {
+                                style: 'currency', currency
+                            }).format(displayPrice);
+                            
+                            priceContainer.appendChild(originalPrice);
+                            priceContainer.appendChild(discountedPrice);
+                        } else {
+                            priceContainer.textContent = "Price: " + new Intl.NumberFormat(undefined, {
+                                style: 'currency', currency
+                            }).format(displayPrice);
+                        }
+                        
+                        const addButton = document.createElement("button");
+                        addButton.type = "button";
+                        addButton.className = "mt-4 w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 transition duration-150 ease-in-out add-to-cart-btn";
+                        addButton.textContent = "Add to Cart";
+                        addButton.setAttribute("data-product-id", product.id);
+                        addButton.setAttribute("data-variant-id", masterVariant.id.toString());
+                        
+                        addButton.addEventListener("click", function(e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            console.log("Button clicked directly:", product.id, masterVariant.id);
+                            addProductToCart(product.id, masterVariant.id);
+                        });
+                        
+                        cardContent.appendChild(imageContainer);
+                        cardContent.appendChild(title);
+                        cardContent.appendChild(priceContainer);
+                        cardContent.appendChild(addButton);
+                        
+                        productCard.appendChild(cardContent);
+                        
+                        productsGrid.appendChild(productCard);
+                    });
+                    
+                    console.log("All product cards created and added to the grid");
+                } else {
+                    productsGrid.innerHTML = `
+                        <div class="col-span-full text-center text-gray-500 py-8">
+                            <p>No products found</p>
+                        </div>
+                    `;
+                }
+                
+            } catch (error) {
+                console.error("Error loading products:", error);
+                productsGrid.innerHTML = `
+                    <div class="col-span-full text-center text-red-500 py-8">
+                        <p>Failed to load products</p>
+                    </div>
+                `;
+            }
+        };
+        
+        document.addEventListener('click', function(e) {
+            const target = e.target;
+            
+            if (target && (target.classList.contains('add-to-cart-btn') || 
+                          (target.parentElement && target.parentElement.classList.contains('add-to-cart-btn')))) {
+                
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const button = target.classList.contains('add-to-cart-btn') ? target : target.parentElement;
+                
+                console.log("Global click handler caught button click:", button);
+                
+                const productId = button.getAttribute('data-product-id');
+                const variantId = parseInt(button.getAttribute('data-variant-id'), 10);
+                
+                console.log("Global handler adding to cart:", { productId, variantId });
+                addProductToCart(productId, variantId);
+                
+                return false;
+            }
+        }, true);
+
+        try {
+            if (hasCart()) {
+                console.log("Existing cart found in session");
+                await refreshCart();
+            } else {
+                console.log("No cart found, creating a default one");
+                await createDefaultCart();
+                await refreshCart();
+            }
+            
+            await loadProducts();
+            
+        } catch (error) {
+            console.error("Error during initialization:", error);
+            try {
+                await loadProducts();
+            } catch (loadError) {
+                console.error("Failed to load products during recovery:", loadError);
+            }
+        }
+
+        document.getElementById("checkoutBtn").addEventListener("click", async () => {
+            try {
+                const cartData = await getCart();
+                const currency = cartData.totalPrice.currencyCode;
+                const country = cartData.country;
+                const amount = cartData.totalPrice.centAmount / 100;
+
+                if (!currency || !country || isNaN(amount)) {
+                    throw new Error("Missing required cart information or invalid amount. Please create a cart first.");
+                }
+
+                const cartId = cartData.id;
+                const sessionId = await getSessionId(cartId);
+
+                sdk.showStep('step-payment');
+                
+                if (country) {
+                    const countrySelect = document.getElementById('country');
+                    if (countrySelect) {
+                        countrySelect.value = country;
+                    }
+                }
+                
+                document.getElementById("completePaymentBtn").addEventListener("click", async () => {
+                    try {
+                        const billingForm = document.getElementById("billingForm");
+                        const formData = new FormData(billingForm);
+                        
+                        const billTo = {
+                            firstName: formData.get("firstName") || "",
+                            lastName: formData.get("lastName") || "",
+                            address1: formData.get("address1") || "",
+                            address2: formData.get("address2") || "",
+                            address3: formData.get("address3") || "",
+                            locality: formData.get("locality") || "",
+                            administrativeArea: formData.get("administrativeArea") || "",
+                            postalCode: formData.get("postalCode") || "",
+                            country: formData.get("country") || country || "",
+                            phoneNumber: formData.get("phoneNumber") || "",
+                            email: formData.get("email") || ""
+                        };
+                        
+                        console.log("Billing information:", billTo);
+                        
+                        const paymentData = {
+                            totalAmount: amount.toFixed(2),
+                            currency: currency,
+                            country: country,
+                            billTo: billTo
+                        };
+                        
+                        console.log("Initializing payment with data:", paymentData);
+
+                        await sdk.initializePayment(
+                            __VITE_PROCESSOR_URL__,
+                            sessionId,
+                            paymentData,
+                            ({isSuccess, paymentReference}) => {
+                                console.log("onComplete", {isSuccess, paymentReference});
+                                if (isSuccess) {
+                                    showSuccess("Payment processed successfully!");
+                                }
+                            },
+                            (err) => {
+                                console.error("onError", err);
+                                showError(err.message);
+                            }
+                        );
+                    } catch (error) {
+                        console.error("Error completing payment:", error);
+                        showError(error.message);
+                    }
+                });
+                
+            } catch (error) {
+                console.error("Error starting payment:", error);
+                showError(error.message);
+            }
         });
 
         document.getElementById("currency").addEventListener("change", (e) => {
-          const currency = e.target.value;
-          const symbolMap = { 'USD': '$', 'EUR': '€', 'GBP': '£' };
-          document.getElementById("currency-symbol").textContent = symbolMap[currency] || '$';
-          document.getElementById("currency-code").textContent = currency || 'USD';
+            const currency = e.target.value;
+            const symbolMap = {'USD': '$', 'EUR': '€', 'GBP': '£'};
+            document.getElementById("currency-symbol").textContent = symbolMap[currency] || '$';
+            document.getElementById("currency-code").textContent = currency || 'USD';
         });
-
-        document.getElementById("createCartBtn").addEventListener("click", async () => {
-          try {
-            const form = document.getElementById("cartForm");
-            const formData = new FormData(form);
-            
-            if (!form.checkValidity()) {
-              form.reportValidity();
-              return;
-            }
-
-            const currency = formData.get("currency");
-            const country = formData.get("country");
-            const amount = parseFloat(formData.get("amount"));
-
-            if (!currency || !country || isNaN(amount)) {
-              document.getElementById("errors-output").textContent = "Please fill in all fields correctly.";
-              return;
-            }
-
-            const cartId = await sdk.createCart(
-              __VITE_CTP_AUTH_URL__,
-              __VITE_CTP_API_URL__,
-              __VITE_CTP_PROJECT_KEY__,
-              __VITE_CTP_CLIENT_ID__,
-              __VITE_CTP_CLIENT_SECRET__,
-              currency,
-              country,
-              amount
-            );
-
-            document.getElementById("cartCurrency").textContent = currency;
-            document.getElementById("cartCountry").textContent = country;
-            document.getElementById("cartAmount").textContent = 
-              new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount);
-
-            const sessionId = await getSessionId(cartId);
-
-            document.getElementById("checkoutBtn").addEventListener("click", async () => {
-              try {
-                const currency = document.getElementById("cartCurrency").textContent;
-                const country = document.getElementById("cartCountry").textContent;
-                const amountText = document.getElementById("cartAmount").textContent;
-                const cleanAmount = amountText.replace(/[^0-9.]/g, '');
-                const amount = Number(cleanAmount);
-
-                if (!currency || !country || isNaN(amount)) {
-                  throw new Error("Missing required cart information or invalid amount. Please create a cart first.");
-                }
-
-                sdk.showStep('step-payment');
-                const paymentData = {
-                  totalAmount: amount.toFixed(2),
-                  currency: currency,
-                  country: country
-                };
-                
-                await sdk.initializePayment(
-                  __VITE_PROCESSOR_URL__,
-                  sessionId,
-                  paymentData,
-                  ({ isSuccess, paymentReference }) => {
-                    console.log("onComplete", { isSuccess, paymentReference });
-                    if (isSuccess) {
-                      const errorOutput = document.getElementById("errors-output");
-                      errorOutput.textContent = "Payment processed successfully!";
-                      errorOutput.classList.remove("text-red-600");
-                      errorOutput.classList.add("text-green-600");
-                    }
-                  },
-                  (err) => {
-                    console.error("onError", err);
-                    document.getElementById("errors-output").textContent = err.message;
-                  }
-                );
-              } catch (error) {
-                console.error("Error starting payment:", error);
-                document.getElementById("errors-output").textContent = error.message;
-                return;
-              }
-            });
-          } catch (error) {
-            console.error("Error in cart creation:", error);
-          }
-        });
-      });
-    </script>
-  </body>
+    });
+</script>
+</body>
 </html>
