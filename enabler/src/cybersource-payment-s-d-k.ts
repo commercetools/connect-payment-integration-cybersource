@@ -1,3 +1,5 @@
+import { CommercetoolsProduct } from "@/dtos/commercetools.dto.ts";
+
 /**
  * Represents a CybersourcePaymentSDK SDK.
  */
@@ -11,7 +13,27 @@ export interface InitialCaptureContextRequest {
     sessionId: string,
     totalAmount: string,
     currency: string,
-    country: string
+    country: string,
+    billTo?: {
+        firstName?: string,
+        lastName?: string,
+        address1?: string,
+        address2?: string,
+        address3?: string,
+        locality?: string, // city
+        administrativeArea?: string, // state/province
+        postalCode?: string,
+        country?: string,
+        phoneNumber?: string,
+        email?: string
+    }
+}
+
+interface ProjectConfig {
+    authUrl: string,
+    clientId: string,
+    clientSecret: string,
+    projectKey: string
 }
 
 export class CybersourcePaymentSDK {
@@ -177,37 +199,26 @@ export class CybersourcePaymentSDK {
      * Process a payment with Cybersource
      * @param processorUrl The URL to the processor API
      * @param sessionId The session ID for authentication
-     * @param paymentData The payment data including card details
-     * @param authToken Optional token to override the instance token
+     * @param transientToken The transient token for payment
+     * @param billTo Optional billing information
      */
     async processPayment(
         processorUrl: string,
         sessionId: string,
-        paymentData: {
-            clientReferenceInformation: { code: string };
-            paymentInformation: {
-                card: {
-                    number: string;
-                    expirationMonth: string;
-                    expirationYear: string;
-                }
-            };
-            orderInformation: {
-                amountDetails: { totalAmount: string; currency: string };
-                billTo: {
-                    firstName: string;
-                    lastName: string;
-                    address1: string;
-                    locality: string;
-                    administrativeArea: string;
-                    postalCode: string;
-                    country: string;
-                    email: string;
-                    phoneNumber: string;
-                }
-            }
-        },
-        authToken?: string
+        transientToken: string,
+        billTo?: {
+            firstName?: string;
+            lastName?: string;
+            address1?: string;
+            address2?: string;
+            address3?: string;
+            locality?: string;
+            administrativeArea?: string;
+            postalCode?: string;
+            country?: string;
+            phoneNumber?: string;
+            email?: string;
+        }
     ): Promise<{
         paymentReference: string;
         transactionId: string;
@@ -215,11 +226,13 @@ export class CybersourcePaymentSDK {
     }> {
         try {
             const headers = this.getHeaders(sessionId);
-            if (authToken) {
-                headers['Authorization'] = `Bearer ${authToken}`;
-            }
 
-            const response = await fetch(`${processorUrl}/operations/payments`, {
+            const paymentData = {
+                transientToken,
+                ...(billTo && { billTo })
+            };
+
+            const response = await fetch(`${processorUrl}/payments`, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify(paymentData),
@@ -233,6 +246,48 @@ export class CybersourcePaymentSDK {
             return await response.json();
         } catch (error) {
             console.error('Error processing payment:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Update payment status in Commercetools
+     * @param processorUrl The URL to the processor API
+     * @param sessionId The session ID for authentication
+     * @param paymentReference The payment reference
+     * @param transactionId The transaction ID
+     * @returns The updated payment status
+     */
+    async updatePaymentStatus(
+        processorUrl: string,
+        sessionId: string,
+        paymentReference: string,
+        transactionId: string
+    ): Promise<{
+        status: string;
+    }> {
+        try {
+            const headers = this.getHeaders(sessionId);
+
+            console.log('Updating payment status:', { paymentReference, transactionId });
+
+            const response = await fetch(`${processorUrl}/payments/update-status`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    paymentReference,
+                    transactionId
+                }),
+            });
+
+            if (!response.ok) {
+                console.error(`Failed to update payment status: ${response.statusText}`);
+                throw new Error(`Failed to update payment status: ${response.statusText}`);
+            }
+
+            return await response.json();
+        } catch (error) {
+            console.error('Error updating payment status:', error);
             throw error;
         }
     }
@@ -359,6 +414,11 @@ export class CybersourcePaymentSDK {
                 country: request.country,
             };
 
+            console.log('Getting capture context with request:', {
+                ...captureContextRequest,
+                hasBillingInfo: !!request.billTo
+            });
+
             const response = await fetch(`${request.processorUrl}/capture_context`, {
                 method: 'POST',
                 headers,
@@ -422,17 +482,15 @@ export class CybersourcePaymentSDK {
         amount: number
     ): Promise<string> {
         try {
-            const tokenResponse = await fetch(`${authUrl}/oauth/token`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Basic ${btoa(`${clientId}:${clientSecret}`)}`,
-                    'Content-Type': 'application/x-www-form-urlencoded'
-                },
-                body: `grant_type=client_credentials&scope=manage_project:${projectKey}`
-            });
+            const config: ProjectConfig = {
+                authUrl,
+                clientId,
+                clientSecret,
+                projectKey
+            }
 
-            const tokenData = await tokenResponse.json();
-            const accessToken = tokenData.access_token;
+
+            const accessToken = await this.getAccessToken(config);
 
             const cartResponse = await fetch(`${apiUrl}/${projectKey}/carts`, {
                 method: 'POST',
@@ -463,6 +521,7 @@ export class CybersourcePaymentSDK {
                     deleteDaysAfterLastModification: 90
                 })
             });
+            await this.loadProducts(authUrl, apiUrl, projectKey, clientId, clientSecret);
 
             const cart = await cartResponse.json();
             const cartIdElement = document.getElementById("cartId");
@@ -481,11 +540,72 @@ export class CybersourcePaymentSDK {
         }
     }
 
+    async loadProducts(authUrl: string,
+        apiUrl: string,
+        projectKey: string,
+        clientId: string,
+        clientSecret: string,) {
+
+        const config: ProjectConfig = {
+            authUrl,
+            clientId,
+            clientSecret,
+            projectKey
+        }
+
+
+        const accessToken = await this.getAccessToken(config);
+
+        const productsResponse = await fetch(`${apiUrl}/${projectKey}/products?limit=5`, {
+            method: 'GET',
+            headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': 'application/json'
+            },
+        });
+
+        const productsData = await productsResponse.json();
+
+        const allProducts = productsData.results as CommercetoolsProduct[]
+
+
+        return allProducts.map((product) => product.masterData.current)
+
+
+    }
+
+    async getAccessToken(config: ProjectConfig): Promise<string> {
+        try {
+
+            const { authUrl, clientId, clientSecret, projectKey } = config;
+
+            const tokenResponse = await fetch(`${authUrl}/oauth/token`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Basic ${btoa(`${clientId}:${clientSecret}`)}`,
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: `grant_type=client_credentials&scope=manage_project:${projectKey}`
+            });
+
+            const tokenData = await tokenResponse.json();
+            return tokenData.access_token;
+        } catch (error) {
+            console.error('Error getting access token:', error);
+            const errorOutput = document.getElementById("errors-output");
+            if (errorOutput) {
+                errorOutput.textContent = 'Failed to get access token. Please try again.';
+            }
+            throw error;
+        }
+    }
+
+
     /**
      * Initialize the payment process
      * @param processorUrl The processor URL
      * @param sessionId The session ID
-     * @param paymentDetails The payment details including amount, currency and country
+     * @param paymentDetails The payment details including amount, currency, country and billing information
      * @param onComplete Callback for payment completion
      * @param onError Callback for payment errors
      */
@@ -496,6 +616,19 @@ export class CybersourcePaymentSDK {
             totalAmount: string;
             currency: string;
             country: string;
+            billTo?: {
+                firstName?: string;
+                lastName?: string;
+                address1?: string;
+                address2?: string;
+                address3?: string;
+                locality?: string;
+                administrativeArea?: string;
+                postalCode?: string;
+                country?: string;
+                phoneNumber?: string;
+                email?: string;
+            };
         },
         onComplete: (result: { isSuccess: boolean; paymentReference: string }) => void,
         onError: (error: Error) => void
@@ -521,7 +654,8 @@ export class CybersourcePaymentSDK {
                 sessionId,
                 totalAmount: paymentDetails.totalAmount,
                 currency: paymentDetails.currency,
-                country: paymentDetails.country
+                country: paymentDetails.country,
+                ...(paymentDetails.billTo && { billTo: paymentDetails.billTo })
             };
 
             console.log('Initializing payment with request:', request);
@@ -575,14 +709,32 @@ export class CybersourcePaymentSDK {
                     .then(function (up: any) {
                         return up.show(showArgs);
                     })
-                    .then(function (tt: string) {
+                    .then(async (tt: string) => {
+                        console.log('tt', tt);
+                        const response = await this.processPayment(processorUrl, sessionId, tt, paymentDetails.billTo);
+                        console.log('payment response', response);
+
+                        // Update payment status in Commercetools
+                        try {
+                            const statusUpdate = await this.updatePaymentStatus(
+                                processorUrl,
+                                sessionId,
+                                response.paymentReference,
+                                response.transactionId
+                            );
+                            console.log('Payment status updated successfully:', statusUpdate);
+                        } catch (updateError) {
+                            console.error('Failed to update payment status:', updateError);
+                            // Continue even if status update fails - the frontend can retry later
+                        }
+
                         if (transientToken) {
                             transientToken.setAttribute('value', tt);
                         }
                         if (authForm && authForm instanceof HTMLFormElement) {
                             authForm.submit();
                         }
-                        onComplete({ isSuccess: true, paymentReference: tt });
+                        onComplete({ isSuccess: true, paymentReference: response.paymentReference || tt });
                     })
                     .catch(function (error: Error) {
                         console.error("Payment error:", error);
