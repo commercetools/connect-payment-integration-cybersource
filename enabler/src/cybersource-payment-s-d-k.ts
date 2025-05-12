@@ -460,146 +460,6 @@ export class CybersourcePaymentSDK {
         document.getElementById(stepId)?.classList.add('active');
     }
 
-    /**
-     * Create a new cart
-     * @param authUrl The authentication URL
-     * @param apiUrl The API URL
-     * @param projectKey The project key
-     * @param clientId The client ID
-     * @param clientSecret The client secret
-     * @param currency The currency
-     * @param country The country
-     * @param amount The amount
-     */
-    async createCart(
-        authUrl: string,
-        apiUrl: string,
-        projectKey: string,
-        clientId: string,
-        clientSecret: string,
-        currency: string,
-        country: string,
-        amount: number
-    ): Promise<string> {
-        try {
-            const config: ProjectConfig = {
-                authUrl,
-                clientId,
-                clientSecret,
-                projectKey
-            }
-
-
-            const accessToken = await this.getAccessToken(config);
-
-            const cartResponse = await fetch(`${apiUrl}/${projectKey}/carts`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${accessToken}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    currency,
-                    country,
-                    totalPrice: {
-                        type: "centPrecision",
-                        currencyCode: currency,
-                        centAmount: amount * 100,
-                        fractionDigits: 2
-                    },
-                    key: "payment-cart-" + Date.now(),
-                    taxMode: "Platform",
-                    taxRoundingMode: "HalfEven",
-                    taxCalculationMode: "LineItemLevel",
-                    inventoryMode: "ReserveOnOrder",
-                    shippingMode: "Single",
-                    shippingAddress: {
-                        streetName: "testStreet",
-                        country
-                    },
-                    origin: "Customer",
-                    deleteDaysAfterLastModification: 90
-                })
-            });
-            await this.loadProducts(authUrl, apiUrl, projectKey, clientId, clientSecret);
-
-            const cart = await cartResponse.json();
-            const cartIdElement = document.getElementById("cartId");
-            if (cartIdElement) {
-                cartIdElement.textContent = cart.id;
-            }
-            this.showStep('step-cart');
-            return cart.id;
-        } catch (error) {
-            console.error('Error creating cart:', error);
-            const errorOutput = document.getElementById("errors-output");
-            if (errorOutput) {
-                errorOutput.textContent = 'Failed to create cart. Please try again.';
-            }
-            throw error;
-        }
-    }
-
-    async loadProducts(authUrl: string,
-        apiUrl: string,
-        projectKey: string,
-        clientId: string,
-        clientSecret: string,) {
-
-        const config: ProjectConfig = {
-            authUrl,
-            clientId,
-            clientSecret,
-            projectKey
-        }
-
-
-        const accessToken = await this.getAccessToken(config);
-
-        const productsResponse = await fetch(`${apiUrl}/${projectKey}/products?limit=5`, {
-            method: 'GET',
-            headers: {
-                'Authorization': `Bearer ${accessToken}`,
-                'Content-Type': 'application/json'
-            },
-        });
-
-        const productsData = await productsResponse.json();
-
-        const allProducts = productsData.results as Product[]
-
-
-        return allProducts.map((product) => product.masterData.current)
-
-
-    }
-
-    async getAccessToken(config: ProjectConfig): Promise<string> {
-        try {
-
-            const { authUrl, clientId, clientSecret, projectKey } = config;
-
-            const tokenResponse = await fetch(`${authUrl}/oauth/token`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Basic ${btoa(`${clientId}:${clientSecret}`)}`,
-                    'Content-Type': 'application/x-www-form-urlencoded'
-                },
-                body: `grant_type=client_credentials&scope=manage_project:${projectKey}`
-            });
-
-            const tokenData = await tokenResponse.json();
-            return tokenData.access_token;
-        } catch (error) {
-            console.error('Error getting access token:', error);
-            const errorOutput = document.getElementById("errors-output");
-            if (errorOutput) {
-                errorOutput.textContent = 'Failed to get access token. Please try again.';
-            }
-            throw error;
-        }
-    }
-
 
     /**
      * Initialize the payment process
@@ -685,13 +545,10 @@ export class CybersourcePaymentSDK {
                 script.onerror = reject;
             });
 
-            // Append script to document
             document.head.appendChild(script);
 
-            // Wait for script to load
             await scriptLoaded;
 
-            // Initialize payment flow
             const authForm = document.getElementById("authForm");
             const transientToken = document.getElementById("transientToken");
 
@@ -701,52 +558,60 @@ export class CybersourcePaymentSDK {
                 }
             };
 
+            // Optional sidebar configuration
+            const sidebar = {
+                // Add any sidebar configuration options here if needed
+            };
+
             try {
-                await (window as any).Accept(captureContext)
-                    .then(function (accept: any) {
-                        return accept.unifiedPayments();
-                    })
-                    .then(function (up: any) {
-                        return up.show(showArgs);
-                    })
-                    .then(async (tt: string) => {
-                        console.log('tt', tt);
-                        const response = await this.processPayment(processorUrl, sessionId, tt, paymentDetails.billTo);
-                        console.log('payment response', response);
 
-                        // Update payment status in Commercetools
-                        try {
-                            const statusUpdate = await this.updatePaymentStatus(
-                                processorUrl,
-                                sessionId,
-                                response.paymentReference,
-                                response.transactionId
-                            );
-                            console.log('Payment status updated successfully:', statusUpdate);
-                        } catch (updateError) {
-                            console.error('Failed to update payment status:', updateError);
-                            // Continue even if status update fails - the frontend can retry later
-                        }
+                const Accept = (window as any).Accept;
 
-                        if (transientToken) {
-                            transientToken.setAttribute('value', tt);
-                        }
-                        if (authForm && authForm instanceof HTMLFormElement) {
-                            authForm.submit();
-                        }
-                        onComplete({ isSuccess: true, paymentReference: response.paymentReference || tt });
-                    })
-                    .catch(function (error: Error) {
-                        console.error("Payment error:", error);
-                        const errorOutput = document.getElementById("errors-output");
-                        if (errorOutput) {
-                            errorOutput.textContent = error.message || "Payment failed";
-                        }
-                        onError(error);
-                    });
+                const accept = await Accept(captureContext);
+                const up = await accept.unifiedPayments(sidebar);
+
+
+                const tt = await up.show(showArgs);
+
+
+
+                const response = await this.processPayment(processorUrl, sessionId, tt, paymentDetails.billTo);
+                console.log('Payment processing response:', response);
+
+                try {
+                    const statusUpdate = await this.updatePaymentStatus(
+                        processorUrl,
+                        sessionId,
+                        response.paymentReference,
+                        response.transactionId
+                    );
+                    console.log('Payment status updated successfully:', statusUpdate);
+                } catch (updateError) {
+                    console.error('Failed to update payment status:', updateError);
+
+                }
+
+
+                if (transientToken) {
+                    transientToken.setAttribute('value', tt);
+                }
+
+                if (authForm && authForm instanceof HTMLFormElement) {
+                    authForm.submit();
+                }
+
+
+                onComplete({
+                    isSuccess: true,
+                    paymentReference: response.paymentReference || tt
+                });
             } catch (error) {
-                console.error("Error in payment flow:", error);
-                onError(error as Error);
+                console.error("Payment error:", error);
+                const errorOutput = document.getElementById("errors-output");
+                if (errorOutput) {
+                    errorOutput.textContent = error instanceof Error ? error.message : "Payment failed";
+                }
+                onError(error instanceof Error ? error : new Error(String(error)));
             }
         } catch (error) {
             console.error('Error initializing payment:', error);
@@ -754,7 +619,7 @@ export class CybersourcePaymentSDK {
             if (errorOutput) {
                 errorOutput.textContent = 'Failed to initialize payment form. Please try again.';
             }
-            onError(error as Error);
+            onError(error instanceof Error ? error : new Error(String(error)));
         }
     }
 

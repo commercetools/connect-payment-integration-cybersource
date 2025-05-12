@@ -77,6 +77,42 @@ export class CybersourcePaymentService extends AbstractPaymentService {
   }
 
   /**
+   * Get payment details from Cybersource
+   *
+   * @param id - Payment ID to retrieve details for
+   * @returns Promise with payment details data
+   */
+  public async actionGetPaymentDetails(id: string): Promise<Record<string, unknown>> {
+    try {
+      if (!id) {
+        throw new Error('Payment ID is required');
+      }
+
+      const response = await this.cybersourceClient.get(`/up/v1/payment-details/${id}`);
+
+      appLogger.info(
+        {
+          paymentId: id,
+          statusCode: response.statusCode,
+        },
+        'Retrieved payment details successfully',
+      );
+
+      return response.data;
+    } catch (error: unknown) {
+      appLogger.error(
+        {
+          paymentId: id,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        },
+        'Failed to fetch payment details',
+      );
+
+      throw error;
+    }
+  }
+
+  /**
    * Get configurations
    *
    * @remarks
@@ -118,8 +154,6 @@ export class CybersourcePaymentService extends AbstractPaymentService {
         },
       };
 
-      console.log('captureContextRequest', captureContextRequest);
-
       const response = await this.cybersourceClient.post<string>('/up/v1/capture-contexts', captureContextRequest);
       appLogger.info(
         {
@@ -137,62 +171,6 @@ export class CybersourcePaymentService extends AbstractPaymentService {
           message: error instanceof Error ? error.message : 'Unknown error',
           error,
         },
-        'Capture Context Error',
-      );
-      throw error;
-    }
-  }
-
-  /**
-   * Get payment options from Cybersource
-   *
-   * @returns Promise with payment options data
-   */
-  async getCaptureContext(): Promise<string> {
-    const captureContextRequest: CybersourceCaptureContext = {
-      clientVersion: 'v2',
-      targetOrigins: ['http://localhost:3000'],
-      allowedCardNetworks: [
-        'VISA',
-        'MASTERCARD',
-        'AMEX',
-        'CARTESBANCAIRES',
-        'CARNET',
-        'CUP',
-        'DINERSCLUB',
-        'DISCOVER',
-        'EFTPOS',
-        'ELO',
-        'JCB',
-        'JCREW',
-        'MADA',
-        'MAESTRO',
-        'MEEZA',
-      ],
-      allowedPaymentTypes: ['GOOGLEPAY'],
-      country: 'US',
-      locale: 'en_US',
-      captureMandate: {
-        billingType: 'FULL',
-        requestEmail: true,
-        requestPhone: true,
-        requestShipping: true,
-        showAcceptedNetworkIcons: true,
-      },
-      orderInformation: {
-        amountDetails: {
-          totalAmount: '1.00',
-          currency: 'USD',
-        },
-      },
-    };
-
-    try {
-      const response = await this.cybersourceClient.post<string>('/microform/v2/sessions', captureContextRequest);
-      return response.data;
-    } catch (error) {
-      appLogger.error(
-        { message: error instanceof Error ? error.message : 'Unknown error', error },
         'Capture Context Error',
       );
       throw error;
@@ -500,9 +478,10 @@ export class CybersourcePaymentService extends AbstractPaymentService {
     transactionId: string;
     status: string;
   }> {
-    console.log('payment', payment);
     const cartId = getCartIdFromContext();
-    console.log('cartId', cartId);
+
+    const paymentDetails = await this.actionGetPaymentDetails(payment.transientToken);
+    console.log(paymentDetails);
 
     if (!cartId) {
       const error = new Error('Session not active or missing cart ID');
@@ -510,19 +489,16 @@ export class CybersourcePaymentService extends AbstractPaymentService {
       throw error;
     }
 
-    // Get cart using the client reference code (cart ID)
     const ctCart = await this.ctCartService.getCart({
       id: cartId,
     });
 
-    // Calculate payment amount (this can throw errors like "cart already paid")
     let amountPlanned;
     try {
       amountPlanned = await this.ctCartService.getPaymentAmount({
         cart: ctCart,
       });
     } catch (error) {
-      // Preserve the original error message but add a name to make it easier to identify
       if (error instanceof Error) {
         if (error.message.includes('cart has already been paid')) {
           error.name = 'ErrorCartAlreadyPaid';

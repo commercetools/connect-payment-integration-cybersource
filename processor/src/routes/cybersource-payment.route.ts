@@ -133,7 +133,6 @@ export async function cybersourcePaymentRoutes(
         // Forward to the new endpoint
         const config = await opts.paymentService.config();
 
-        // Log a deprecation warning
         appLogger.warn({ path: '/config' }, 'Deprecated endpoint accessed. Please use /operations/config instead.');
 
         return reply.status(200).send(config);
