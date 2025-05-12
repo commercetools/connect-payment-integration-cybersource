@@ -36,12 +36,11 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
-    allowedHosts: [process.env.VITE_ALLOWED_HOST as string],
+    allowedHosts: [process.env.VITE_ALLOWED_HOST as string, "joelfickson.gh.srv.us"],
   },
   build: {
     outDir: resolve(__dirname, "public"),
     lib: {
-      // Could also be a dictionary or array of multiple entry points
       entry: resolve(__dirname, "src/main.ts"),
       name: "Connector",
       formats: ["es", "umd"],
