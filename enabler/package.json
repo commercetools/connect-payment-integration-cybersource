@@ -12,6 +12,8 @@
     "serve": "npm run build && serve public -l 3000 --cors"
   },
   "dependencies": {
+    "@commercetools/platform-sdk": "^8.9.0",
+    "@commercetools/ts-client": "^3.3.0",
     "@tailwindcss/vite": "^4.1.4",
     "serve": "14.2.4",
     "tailwindcss": "^4.1.4"
