@@ -511,10 +511,7 @@ export class CybersourcePaymentService extends AbstractPaymentService {
         paymentId: ctPayment.id,
       });
 
-      return {
-        paymentReference: ctPayment.id,
-        status: 'Initial',
-      };
+      return ctPayment;
     } catch (error) {
       appLogger.error(
         { error: error instanceof Error ? error.message : 'Unknown error' },
