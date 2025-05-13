@@ -128,7 +128,7 @@ export class CybersourcePaymentService extends AbstractPaymentService {
     };
   }
 
-  async getUnifiedCheckoutCaptureContext(request: CaptureContextAmountDetailsSchemaType): Promise<string> {
+  async actionGetUnifiedCheckoutCaptureContext(request: CaptureContextAmountDetailsSchemaType): Promise<string> {
     try {
       const targetOrigin = getConfig().cybersourceTargetOrigin as string;
       const captureContextRequest: CybersourceCaptureContext = {
@@ -155,11 +155,15 @@ export class CybersourcePaymentService extends AbstractPaymentService {
       };
 
       const response = await this.cybersourceClient.post<string>('/up/v1/capture-contexts', captureContextRequest);
+
+      const commercetoolsPayment = await this.createCommercetoolsPayment();
+
       appLogger.info(
         {
           statusCode: response.statusCode,
           headers: response.headers,
           data: response.data,
+          paymentReference: commercetoolsPayment,
         },
         'Capture Context Response',
       );
@@ -239,20 +243,20 @@ export class CybersourcePaymentService extends AbstractPaymentService {
             status: hasRequiredConfig ? 'UP' : 'DOWN',
             ...(hasRequiredConfig
               ? {
-                message: 'Cybersource configuration is complete',
-              }
+                  message: 'Cybersource configuration is complete',
+                }
               : {
-                message: 'Cybersource configuration is incomplete. Please check your environment variables.',
-                details: {
-                  error: 'Missing required Cybersource configuration variables',
-                  missingFields: [
-                    !cybersourceMerchantId && 'CYBERSOURCE_MERCHANT_ID',
-                    !cybersourceSecretKey && 'CYBERSOURCE_SECRET_KEY',
-                    !cybersourceKeyId && 'CYBERSOURCE_KEY_ID',
-                    !cyberSourceEnvironment && 'CYBERSOURCE_ENVIRONMENT',
-                  ].filter(Boolean),
-                },
-              }),
+                  message: 'Cybersource configuration is incomplete. Please check your environment variables.',
+                  details: {
+                    error: 'Missing required Cybersource configuration variables',
+                    missingFields: [
+                      !cybersourceMerchantId && 'CYBERSOURCE_MERCHANT_ID',
+                      !cybersourceSecretKey && 'CYBERSOURCE_SECRET_KEY',
+                      !cybersourceKeyId && 'CYBERSOURCE_KEY_ID',
+                      !cyberSourceEnvironment && 'CYBERSOURCE_ENVIRONMENT',
+                    ].filter(Boolean),
+                  },
+                }),
           };
         },
       ],
@@ -464,6 +468,62 @@ export class CybersourcePaymentService extends AbstractPaymentService {
     }
   }
 
+  async createCommercetoolsPayment() {
+    try {
+      const cartId = getCartIdFromContext();
+
+      if (!cartId) {
+        const error = new Error('Session not active or missing cart ID');
+        error.name = 'ErrorSessionNotActive';
+        throw error;
+      }
+
+      const ctCart = await this.ctCartService.getCart({
+        id: cartId,
+      });
+
+      const amountPlanned = await this.ctCartService.getPaymentAmount({
+        cart: ctCart,
+      });
+
+      const ctPayment = await this.ctPaymentService.createPayment({
+        amountPlanned,
+        paymentMethodInfo: {
+          paymentInterface: getPaymentInterfaceFromContext() || 'cybersource',
+        },
+        ...(ctCart.customerId && {
+          customer: {
+            typeId: 'customer',
+            id: ctCart.customerId,
+          },
+        }),
+        ...(!ctCart.customerId &&
+          ctCart.anonymousId && {
+            anonymousId: ctCart.anonymousId,
+          }),
+      });
+
+      await this.ctCartService.addPayment({
+        resource: {
+          id: ctCart.id,
+          version: ctCart.version,
+        },
+        paymentId: ctPayment.id,
+      });
+
+      return {
+        paymentReference: ctPayment.id,
+        status: 'Initial',
+      };
+    } catch (error) {
+      appLogger.error(
+        { error: error instanceof Error ? error.message : 'Unknown error' },
+        'Failed to create commercetools payment',
+      );
+      throw new Error('Unable to create commercetools payment');
+    }
+  }
+
   /**
    * Create payment
    *
@@ -522,8 +582,8 @@ export class CybersourcePaymentService extends AbstractPaymentService {
       }),
       ...(!ctCart.customerId &&
         ctCart.anonymousId && {
-        anonymousId: ctCart.anonymousId,
-      }),
+          anonymousId: ctCart.anonymousId,
+        }),
     });
 
     try {
@@ -874,8 +934,8 @@ export class CybersourcePaymentService extends AbstractPaymentService {
           }),
           ...(!ctCart.customerId &&
             ctCart.anonymousId && {
-            anonymousId: ctCart.anonymousId,
-          }),
+              anonymousId: ctCart.anonymousId,
+            }),
         });
 
         // Add payment to the cart
@@ -968,141 +1028,10 @@ export class CybersourcePaymentService extends AbstractPaymentService {
     }
   }
 
-  /**
-   * Process a digital wallet payment (Apple Pay/Google Pay)
-   *
-   * @param paymentData - The payment data from the digital wallet
-   * @returns Promise with the payment response
-   */
-  public async processDigitalWalletPayment(paymentData: {
-    walletType: 'apple-pay' | 'google-pay';
-    tokenData: string;
-    orderInformation: {
-      amountDetails: {
-        totalAmount: string;
-        currency: string;
-      };
-      billTo: {
-        firstName: string;
-        lastName: string;
-        address1: string;
-        locality: string;
-        administrativeArea: string;
-        postalCode: string;
-        country: string;
-        email: string;
-        phoneNumber: string;
-      };
-    };
-    clientReferenceInformation: {
-      code: string;
-    };
-  }): Promise<CybersourcePaymentResponse> {
-    try {
-      // Validate required fields
-      if (!paymentData.clientReferenceInformation || !paymentData.clientReferenceInformation.code) {
-        throw new Error('A value is required for field clientReferenceInformation.code');
-      }
-
-      if (!paymentData.tokenData) {
-        throw new Error('Token data is required for digital wallet payment');
-      }
-
-      if (
-        !paymentData.orderInformation ||
-        !paymentData.orderInformation.amountDetails ||
-        !paymentData.orderInformation.billTo
-      ) {
-        throw new Error('Order information with amount and billing details is required');
-      }
-
-      // Log the payment attempt (with sensitive data masked)
-      appLogger.info(
-        {
-          walletType: paymentData.walletType,
-          clientReference: paymentData.clientReferenceInformation.code,
-          tokenPresent: !!paymentData.tokenData,
-          amount: paymentData.orderInformation.amountDetails.totalAmount,
-          currency: paymentData.orderInformation.amountDetails.currency,
-        },
-        'Processing digital wallet payment',
-      );
-
-      // Create the appropriate request based on wallet type
-      let paymentRequest;
-
-      if (paymentData.walletType === 'apple-pay') {
-        paymentRequest = {
-          clientReferenceInformation: paymentData.clientReferenceInformation,
-          processingInformation: {
-            paymentSolution: 'apple-pay',
-          },
-          paymentInformation: {
-            tokenizedCard: {
-              transactionType: 'applepay',
-              token: paymentData.tokenData,
-            },
-          },
-          orderInformation: paymentData.orderInformation,
-        };
-      } else {
-        // Google Pay
-        paymentRequest = {
-          clientReferenceInformation: paymentData.clientReferenceInformation,
-          processingInformation: {
-            paymentSolution: 'google-pay',
-          },
-          paymentInformation: {
-            tokenizedCard: {
-              transactionType: 'googlepay',
-              token: paymentData.tokenData,
-            },
-          },
-          orderInformation: paymentData.orderInformation,
-        };
-      }
-
-      // Process the payment with Cybersource
-      const response = await this.cybersourceClient.post<CybersourcePaymentResponse>(
-        '/pts/v2/payments',
-        paymentRequest,
-      );
-
-      // Log the response for debugging
-      appLogger.info(
-        {
-          paymentId: response.data.id,
-          status: response.data.status,
-          reasonCode: response.data.processingInformation?.reasonCode,
-        },
-        'Digital wallet payment processed',
-      );
-
-      return response.data;
-    } catch (error: unknown) {
-      // If the error is from our validation
-      if (
-        error instanceof Error &&
-        (error.message.includes('required for field') || error.message.includes('is required'))
-      ) {
-        appLogger.error({ error: error.message }, 'Digital wallet payment validation failed');
-        throw error;
-      }
-
-      // If it's some other error
-      appLogger.error(
-        { error: error instanceof Error ? error.message : 'Unknown error' },
-        'Failed to process digital wallet payment',
-      );
-      throw new Error(`Unable to process ${paymentData.walletType} payment with Cybersource`);
-    }
-  }
-
   async getCart(cartId: string): Promise<Cart> {
-    const cart = await this.ctCartService.getCart({
+    return await this.ctCartService.getCart({
       id: cartId,
     });
-    return cart;
   }
 
   private convertCybersourceStatusToOutcome(status?: string): PaymentModificationStatus {

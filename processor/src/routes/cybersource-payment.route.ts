@@ -628,7 +628,7 @@ export async function cybersourcePaymentRoutes(
           'Processing capture context request',
         );
 
-        const captureContext = await opts.paymentService.getUnifiedCheckoutCaptureContext(request.body);
+        const captureContext = await opts.paymentService.actionGetUnifiedCheckoutCaptureContext(request.body);
         return reply.status(200).send({ captureContext });
       } catch (error) {
         appLogger.error(
