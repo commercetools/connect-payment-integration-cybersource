@@ -45,6 +45,14 @@ deployAs:
           description: Cybersource environment
           required: true
           default: test
+        - key: ALLOWED_CARD_NETWORKS
+          description: Comma-separated list of allowed card networks
+          required: false
+          default: VISA,MASTERCARD,AMEX
+        - key: ALLOWED_PAYMENT_TYPES
+          description: Comma-separated list of allowed payment types
+          required: false
+          default: PANENTRY,CLICKTOPAY,GOOGLEPAY,APPLEPAY
       securedConfiguration:
         - key: CTP_CLIENT_SECRET
           description: commercetools client secret

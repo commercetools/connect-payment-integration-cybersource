@@ -1,5 +1,3 @@
-import { Product } from "@commercetools/platform-sdk";
-
 /**
  * Represents a CybersourcePaymentSDK SDK.
  */
@@ -29,12 +27,6 @@ export interface InitialCaptureContextRequest {
     }
 }
 
-interface ProjectConfig {
-    authUrl: string,
-    clientId: string,
-    clientSecret: string,
-    projectKey: string
-}
 
 export class CybersourcePaymentSDK {
     environment: string;
@@ -103,8 +95,8 @@ export class CybersourcePaymentSDK {
             console.error('Error fetching payment components:', error);
             // Return default components if fetch fails
             return {
-                dropins: [{ type: 'embedded' }],
-                components: [{ type: 'card' }],
+                dropins: [{type: 'embedded'}],
+                components: [{type: 'card'}],
             };
         }
     }
@@ -229,7 +221,7 @@ export class CybersourcePaymentSDK {
 
             const paymentData = {
                 transientToken,
-                ...(billTo && { billTo })
+                ...(billTo && {billTo})
             };
 
             const response = await fetch(`${processorUrl}/payments`, {
@@ -269,7 +261,7 @@ export class CybersourcePaymentSDK {
         try {
             const headers = this.getHeaders(sessionId);
 
-            console.log('Updating payment status:', { paymentReference, transactionId });
+            console.log('Updating payment status:', {paymentReference, transactionId});
 
             const response = await fetch(`${processorUrl}/payments/update-status`, {
                 method: 'POST',
@@ -515,12 +507,12 @@ export class CybersourcePaymentSDK {
                 totalAmount: paymentDetails.totalAmount,
                 currency: paymentDetails.currency,
                 country: paymentDetails.country,
-                ...(paymentDetails.billTo && { billTo: paymentDetails.billTo })
+                ...(paymentDetails.billTo && {billTo: paymentDetails.billTo})
             };
 
             console.log('Initializing payment with request:', request);
 
-            const { clientLibrary, clientLibraryIntegrity, captureContext } =
+            const {clientLibrary, clientLibraryIntegrity, captureContext} =
                 await this.getCaptureContext(request);
 
             if (!clientLibrary || !captureContext) {
@@ -574,22 +566,21 @@ export class CybersourcePaymentSDK {
                 const tt = await up.show(showArgs);
 
 
+                // const response = await this.processPayment(processorUrl, sessionId, tt, paymentDetails.billTo);
+                // console.log('Payment processing response:', response);
 
-                const response = await this.processPayment(processorUrl, sessionId, tt, paymentDetails.billTo);
-                console.log('Payment processing response:', response);
-
-                try {
-                    const statusUpdate = await this.updatePaymentStatus(
-                        processorUrl,
-                        sessionId,
-                        response.paymentReference,
-                        response.transactionId
-                    );
-                    console.log('Payment status updated successfully:', statusUpdate);
-                } catch (updateError) {
-                    console.error('Failed to update payment status:', updateError);
-
-                }
+                // try {
+                //     const statusUpdate = await this.updatePaymentStatus(
+                //         processorUrl,
+                //         sessionId,
+                //         response.paymentReference,
+                //         response.transactionId
+                //     );
+                //     console.log('Payment status updated successfully:', statusUpdate);
+                // } catch (updateError) {
+                //     console.error('Failed to update payment status:', updateError);
+                //
+                // }
 
 
                 if (transientToken) {
@@ -597,13 +588,15 @@ export class CybersourcePaymentSDK {
                 }
 
                 if (authForm && authForm instanceof HTMLFormElement) {
+                    // create payment on coco
+                    // update the payment to close the cart
                     authForm.submit();
                 }
 
 
                 onComplete({
                     isSuccess: true,
-                    paymentReference: response.paymentReference || tt
+                    paymentReference: tt
                 });
             } catch (error) {
                 console.error("Payment error:", error);

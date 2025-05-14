@@ -28,9 +28,6 @@ export async function cybersourcePaymentRoutes(
   fastify: FastifyInstance,
   opts: FastifyPluginOptions & PaymentRoutesOptions,
 ) {
-  /**
-   * Get available payment options from Cybersource
-   */
   fastify.get<{ Reply: PaymentResponseDTO | ErrorResponseDTO }>(
     '/payment-options',
     {
@@ -60,60 +57,6 @@ export async function cybersourcePaymentRoutes(
     },
   );
 
-  /**
-   * Legacy payment components endpoint for backward compatibility
-   */
-  fastify.get(
-    '/payment-components',
-    {
-      schema: {
-        response: {
-          200: Type.Object({
-            dropins: Type.Array(
-              Type.Object({
-                type: Type.String(),
-              }),
-            ),
-            components: Type.Array(
-              Type.Object({
-                type: Type.String(),
-                subtypes: Type.Optional(Type.Array(Type.String())),
-              }),
-            ),
-          }),
-          500: ErrorResponseSchema,
-        },
-      },
-      preHandler: [opts.sessionHeaderAuthHook.authenticate()],
-    },
-    async (request, reply) => {
-      try {
-        const components = await opts.paymentService.getSupportedPaymentComponents();
-
-        // Log a deprecation warning
-        appLogger.warn(
-          { path: '/payment-components' },
-          'Deprecated endpoint accessed. Please use /operations/payment-components instead.',
-        );
-
-        return reply.status(200).send(components);
-      } catch (error) {
-        appLogger.error(
-          { error: error instanceof Error ? error.message : 'Unknown error' },
-          'Failed to fetch payment components',
-        );
-        const errorResponse: ErrorResponseDTO = {
-          error: 'Internal Server Error',
-          message: 'Failed to fetch payment components',
-        };
-        return reply.status(500).send(errorResponse);
-      }
-    },
-  );
-
-  /**
-   * Legacy configuration endpoint for backward compatibility
-   */
   fastify.get(
     '/config',
     {
@@ -130,7 +73,6 @@ export async function cybersourcePaymentRoutes(
     },
     async (request, reply) => {
       try {
-        // Forward to the new endpoint
         const config = await opts.paymentService.config();
 
         appLogger.warn({ path: '/config' }, 'Deprecated endpoint accessed. Please use /operations/config instead.');
@@ -150,91 +92,6 @@ export async function cybersourcePaymentRoutes(
     },
   );
 
-  /**
-   * Create a payment session with Cybersource
-   */
-  fastify.post<{
-    Body: { returnUrl?: string };
-    Reply: { sessionData: { id: string; context: string }; paymentReference: string } | ErrorResponseDTO;
-  }>(
-    '/sessions',
-    {
-      schema: {
-        body: Type.Object({
-          returnUrl: Type.Optional(Type.String()),
-        }),
-        response: {
-          200: Type.Object({
-            sessionData: Type.Object({
-              id: Type.String(),
-              context: Type.String(),
-            }),
-            paymentReference: Type.String(),
-          }),
-          401: ErrorResponseSchema,
-          404: ErrorResponseSchema,
-          500: ErrorResponseSchema,
-        },
-      },
-      preHandler: [
-        (request, reply, done) => {
-          appLogger.info(
-            {
-              route: '/sessions',
-              headers: {
-                'x-session-id': request.headers['x-session-id'] ? 'present' : 'missing',
-                'content-type': request.headers['content-type'],
-              },
-              body: request.body,
-            },
-            'Session request received',
-          );
-          done();
-        },
-        opts.sessionHeaderAuthHook.authenticate(),
-      ],
-    },
-    async (request, reply) => {
-      try {
-        appLogger.info({ returnUrl: request.body.returnUrl }, 'Creating session');
-        const session = await opts.paymentService.createSession(request.body);
-        appLogger.info({ paymentReference: session.paymentReference }, 'Session created successfully');
-        return reply.status(200).send(session);
-      } catch (error: unknown) {
-        if (error instanceof Error && error.name === 'ErrorSessionNotActive') {
-          appLogger.error({ error: error.message }, 'Session not active');
-          const errorResponse: ErrorResponseDTO = {
-            error: 'Session Not Active',
-            message: 'Your session has expired. Please refresh the page and try again.',
-          };
-          return reply.status(401).send(errorResponse);
-        }
-
-        if (error instanceof Error && error.name === 'ErrorCartNotFound') {
-          appLogger.error({ error: error.message }, 'Cart not found');
-          const errorResponse: ErrorResponseDTO = {
-            error: 'Cart Not Found',
-            message: error.message,
-          };
-          return reply.status(404).send(errorResponse);
-        }
-
-        appLogger.error(
-          { error: error instanceof Error ? error.message : 'Unknown error' },
-          'Failed to create payment session',
-        );
-        const errorResponse: ErrorResponseDTO = {
-          error: 'Internal Server Error',
-          message: 'Failed to create payment session',
-        };
-        return reply.status(500).send(errorResponse);
-      }
-    },
-  );
-
-  /**
-   * Handle payment details after returning from Cybersource
-   */
   fastify.get<{
     Reply: { redirectUrl: string } | ErrorResponseDTO;
     Querystring: {
@@ -310,7 +167,6 @@ export async function cybersourcePaymentRoutes(
           'Webhook notification received',
         );
 
-        // Process the webhook notification
         const result = await opts.paymentService.processWebhookNotification(request.body);
 
         appLogger.info(
@@ -331,88 +187,6 @@ export async function cybersourcePaymentRoutes(
         // We return 200 even for errors to prevent Cybersource from retrying
         // But we log the error for monitoring
         return reply.status(200).send({ received: true });
-      }
-    },
-  );
-
-  /**
-   * Create a payment session with Cybersource through the operations path
-   */
-  fastify.post<{
-    Body: { returnUrl?: string };
-    Reply: { sessionData: { id: string; context: string }; paymentReference: string } | ErrorResponseDTO;
-  }>(
-    '/operations/sessions',
-    {
-      schema: {
-        body: Type.Object({
-          returnUrl: Type.Optional(Type.String()),
-        }),
-        response: {
-          200: Type.Object({
-            sessionData: Type.Object({
-              id: Type.String(),
-              context: Type.String(),
-            }),
-            paymentReference: Type.String(),
-          }),
-          401: ErrorResponseSchema,
-          404: ErrorResponseSchema,
-          500: ErrorResponseSchema,
-        },
-      },
-      preHandler: [
-        (request, reply, done) => {
-          appLogger.info(
-            {
-              route: '/operations/sessions',
-              headers: {
-                'x-session-id': request.headers['x-session-id'] ? 'present' : 'missing',
-                'content-type': request.headers['content-type'],
-              },
-              body: request.body,
-            },
-            'Session request received',
-          );
-          done();
-        },
-        opts.sessionHeaderAuthHook.authenticate(),
-      ],
-    },
-    async (request, reply) => {
-      try {
-        appLogger.info({ returnUrl: request.body.returnUrl }, 'Creating session');
-        const session = await opts.paymentService.createSession(request.body);
-        appLogger.info({ paymentReference: session.paymentReference }, 'Session created successfully');
-        return reply.status(200).send(session);
-      } catch (error: unknown) {
-        if (error instanceof Error && error.name === 'ErrorSessionNotActive') {
-          appLogger.error({ error: error.message }, 'Session not active');
-          const errorResponse: ErrorResponseDTO = {
-            error: 'Session Not Active',
-            message: 'Your session has expired. Please refresh the page and try again.',
-          };
-          return reply.status(401).send(errorResponse);
-        }
-
-        if (error instanceof Error && error.name === 'ErrorCartNotFound') {
-          appLogger.error({ error: error.message }, 'Cart not found');
-          const errorResponse: ErrorResponseDTO = {
-            error: 'Cart Not Found',
-            message: error.message,
-          };
-          return reply.status(404).send(errorResponse);
-        }
-
-        appLogger.error(
-          { error: error instanceof Error ? error.message : 'Unknown error' },
-          'Failed to create payment session',
-        );
-        const errorResponse: ErrorResponseDTO = {
-          error: 'Internal Server Error',
-          message: 'Failed to create payment session',
-        };
-        return reply.status(500).send(errorResponse);
       }
     },
   );
@@ -596,9 +370,6 @@ export async function cybersourcePaymentRoutes(
     },
   );
 
-  /**
-   * Get capture context from Cybersource
-   */
   fastify.post<{
     Body: CaptureContextAmountDetailsSchemaType;
     Reply: { captureContext: string } | ErrorResponseDTO;
