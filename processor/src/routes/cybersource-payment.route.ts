@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyPluginOptions } from 'fastify';
-import { CybersourcePaymentService } from '../services/cybersource-payment.service';
+import CybersourcePaymentService from '../services/cybersource-payment.service';
 
 import {
   CaptureContextAmountDetailsSchema,
@@ -51,41 +51,6 @@ export async function cybersourcePaymentRoutes(
         const errorResponse: ErrorResponseDTO = {
           error: 'Internal Server Error',
           message: 'Failed to fetch payment options',
-        };
-        return reply.status(500).send(errorResponse);
-      }
-    },
-  );
-
-  fastify.get(
-    '/config',
-    {
-      schema: {
-        response: {
-          200: Type.Object({
-            clientKey: Type.String(),
-            environment: Type.String(),
-          }),
-          500: ErrorResponseSchema,
-        },
-      },
-      preHandler: [opts.sessionHeaderAuthHook.authenticate()],
-    },
-    async (request, reply) => {
-      try {
-        const config = await opts.paymentService.config();
-
-        appLogger.warn({ path: '/config' }, 'Deprecated endpoint accessed. Please use /operations/config instead.');
-
-        return reply.status(200).send(config);
-      } catch (error) {
-        appLogger.error(
-          { error: error instanceof Error ? error.message : 'Unknown error' },
-          'Failed to fetch Cybersource configuration',
-        );
-        const errorResponse: ErrorResponseDTO = {
-          error: 'Internal Server Error',
-          message: 'Failed to fetch Cybersource configuration',
         };
         return reply.status(500).send(errorResponse);
       }
@@ -236,136 +201,7 @@ export async function cybersourcePaymentRoutes(
           status: payment.status,
         });
       } catch (error) {
-        console.log('error', error);
-
-        // Handle validation errors
-        if (
-          error instanceof Error &&
-          (error.message.includes('required for field') || error.message.includes('is required'))
-        ) {
-          const fieldName = error.message.match(/field ([a-zA-Z.]+)/)?.[1] || '';
-
-          appLogger.error({ error: error.message, field: fieldName }, 'Payment validation error');
-
-          const errorResponse: ErrorResponseDTO & {
-            errors?: Array<{ code: string; message: string; field?: string }>;
-          } = {
-            error: 'Bad Request',
-            message: error.message,
-            errors: [
-              {
-                code: 'RequiredField',
-                message: error.message,
-                field: fieldName,
-              },
-            ],
-          };
-
-          return reply.status(400).send(errorResponse);
-        }
-
-        // Handle cart payment errors (already paid, etc.)
-        if (
-          error instanceof Error &&
-          (error.name === 'ErrorCartAlreadyPaid' ||
-            error.name === 'ErrorPaymentAmount' ||
-            error.message.includes('cart has already been paid') ||
-            error.message.includes('payment amount') ||
-            error.message.includes('Payment amount'))
-        ) {
-          appLogger.error({ error: error.message, errorName: error.name }, 'Cart payment error');
-
-          const errorResponse: ErrorResponseDTO = {
-            error: 'Payment Error',
-            message: error.message,
-          };
-
-          return reply.status(400).send(errorResponse);
-        }
-
-        // Handle session-related errors
-        if (
-          error instanceof Error &&
-          (error.name === 'ErrorSessionNotActive' || error.message.includes('Session not active'))
-        ) {
-          appLogger.error({ error: error.message }, 'Session not active');
-
-          const errorResponse: ErrorResponseDTO = {
-            error: 'Session Not Active',
-            message: 'Your session has expired. Please refresh the page and try again.',
-          };
-
-          return reply.status(401).send(errorResponse);
-        }
-
-        // Handle cart not found errors
-        if (error instanceof Error && error.message.includes('was not found')) {
-          const cartId = error.message.match(/'([^']+)'/)?.[1] || '';
-
-          appLogger.error({ error: error.message, cartId }, 'Cart not found error');
-
-          const errorResponse: ErrorResponseDTO = {
-            error: 'Not Found',
-            message: `Cart with ID '${cartId}' not found. Please make sure the cart exists.`,
-          };
-
-          return reply.status(404).send(errorResponse);
-        }
-
-        // Handle commercetools resource version errors
-        if (error instanceof Error && error.message.includes('concurrent modification')) {
-          appLogger.error({ error: error.message }, 'Concurrent modification error');
-
-          const errorResponse: ErrorResponseDTO = {
-            error: 'Conflict',
-            message: 'The resource was modified by another process. Please try again.',
-          };
-
-          return reply.status(409).send(errorResponse);
-        }
-
-        // Handle Cybersource API errors
-        if (error instanceof Error && error.name === 'ErrorCybersource') {
-          appLogger.error({ error: error.message }, 'Cybersource API error');
-
-          const errorResponse: ErrorResponseDTO = {
-            error: 'Payment Processing Error',
-            message: 'An error occurred while processing your payment with Cybersource.',
-          };
-
-          return reply.status(502).send(errorResponse);
-        }
-
-        // Handle commercetools errors
-        if (error instanceof Error && (error.name === 'ErrorAddPayment' || error.name === 'ErrorUpdatePayment')) {
-          appLogger.error({ error: error.message, errorName: error.name }, 'CommerceTools operation error');
-
-          let statusCode = 500;
-          let errorMessage = 'An error occurred while processing your payment.';
-
-          if (error.message.includes('concurrent modification')) {
-            statusCode = 409;
-            errorMessage = 'The cart was modified by another process. Please try again.';
-          }
-
-          const errorResponse: ErrorResponseDTO = {
-            error: 'Payment Processing Error',
-            message: errorMessage,
-          };
-
-          return reply.status(statusCode).send(errorResponse);
-        }
-
-        // Handle general errors
-        appLogger.error(
-          { error: error instanceof Error ? error.message : 'Unknown error' },
-          'Failed to process payment',
-        );
-        const errorResponse: ErrorResponseDTO = {
-          error: 'Internal Server Error',
-          message: 'Failed to process payment',
-        };
-        return reply.status(500).send(errorResponse);
+        return opts.paymentService.handleCybersourceError(error, reply);
       }
     },
   );
