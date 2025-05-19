@@ -15,7 +15,7 @@ import {
   PaymentIntentResponseSchemaDTO,
 } from '../dtos/operations/payment-intents.dto';
 import { StatusResponseSchema, StatusResponseSchemaDTO } from '../dtos/operations/status.dto';
-import { AbstractPaymentService } from '../services/abstract-payment.service';
+import AbstractPaymentService from '../services/abstract-payment.service';
 import {
   TransactionDraft,
   TransactionDraftDTO,
@@ -80,7 +80,11 @@ export const operationsRoute = async (fastify: FastifyInstance, opts: FastifyPlu
     },
   );
 
-  fastify.post<{ Body: PaymentIntentRequestSchemaDTO; Reply: PaymentIntentResponseSchemaDTO; Params: { id: string } }>(
+  fastify.post<{
+    Body: PaymentIntentRequestSchemaDTO;
+    Reply: PaymentIntentResponseSchemaDTO;
+    Params: { id: string };
+  }>(
     '/payment-intents/:id',
     {
       preHandler: [

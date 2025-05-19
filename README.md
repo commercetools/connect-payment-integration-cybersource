@@ -85,7 +85,7 @@ deployAs:
           description: commercetools project key
           required: true
         - key: CTP_CLIENT_ID
-          description: commercetools client ID with manage_payments, manage_orders, view_sessions, view_api_clients, manage_checkout_payment_intents & introspect_oauth_tokens scopes
+          description: commercetools client ID with manage_payments, manage_orders, view_sessions, view_api_clients, manage_checkout_payment_intents, introspect_oauth_tokens, manage_types and view_types scopes
           required: true
         - key: CTP_AUTH_URL
           description: commercetools Auth URL
@@ -107,9 +107,25 @@ deployAs:
           description: JWT Issuer for jwt validation (example - https://mc-api.europe-west1.gcp.commercetools.com)
           required: true
           default: https://mc-api.europe-west1.gcp.commercetools.com
+        - key: CYBERSOURCE_MERCHANT_ID
+          description: Cybersource merchant ID
+          required: true  
+        - key: CYBERSOURCE_TARGET_ORIGIN
+          description: Cybersource target origin
+          required: true  
+        - key: CYBERSOURCE_ENVIRONMENT
+          description: Cybersource environment
+          required: true
+          default: test
       securedConfiguration:
         - key: CTP_CLIENT_SECRET
           description: commercetools client secret
+          required: true
+        - key: CYBERSOURCE_KEY_ID
+          description: CyberSource Key ID
+          required: true
+        - key: CYBERSOURCE_SECRET_KEY
+          description: Cybersource secret key
           required: true
 ```
 
@@ -123,6 +139,11 @@ Here you can see the details about various variables in configuration
 - `CTP_SESSION_URL`: The URL for session creation in commercetools platform. Connectors relies on the session created to be able to share information between enabler and processor. The default value is `https://session.europe-west1.gcp.commercetools.com`.
 - `CTP_JWKS_URL`: The URL which provides JSON Web Key Set. Default value is `https://mc-api.europe-west1.gcp.commercetools.com/.well-known/jwks.json`
 - `CTP_JWT_ISSUER`: The issuer inside JSON Web Token which is required in JWT validation process. Default value is `https://mc-api.europe-west1.gcp.commercetools.com`
+- `CYBERSOURCE_MERCHANT_ID`: The merchant ID given by CyberSource platform which represents an unique identifier of a CyberSource account per merchant.
+- `CYBERSOURCE_KEY_ID`: The API Key ID given by CyberSource plaform. It is used for authentication in CyberSource API.
+- `CYBERSOURCE_SECRET_KEY`: The Secret Key given by CyberSource plaform. It is used for authentication in CyberSource API.
+- `CYBERSOURCE_ENVIRONMENT`: The environment used by the CyberSource account. It can be either TEST or LIVE.
+- `CYBERSOURCE_TARGET_ORIGIN`: The hostname of the merchant checkout page which is used to render CyberSource UI component. e.g. `www.my-checkout-page.com`.
 
 ## Development
 
@@ -151,3 +172,31 @@ This command would start 3 required services, necessary for development
 1. JWT Server
 2. Enabler
 3. Processor
+
+#### 3. HTTPS Testing Setup
+
+For testing purposes, you'll need HTTPS endpoints. We recommend using srv.us, a free and open-source solution to expose your local server through HTTPS.
+
+##### Setting up srv.us
+
+1. Generate an SSH key if you don't have one:
+```bash
+ssh-keygen -t ed25519
+```
+
+2. Create an HTTPS tunnel to your local server:
+```bash
+ssh srv.us -R 1:localhost:3000
+```
+
+This will provide you with a public HTTPS URL that you can use for testing. The URL will be displayed in the terminal output, looking something like:
+```
+1: https://[unique-identifier].srv.us/, https://[username].gh.srv.us/
+```
+
+3. To keep the tunnel running in case of disconnections, you can use:
+```bash
+until ssh srv.us -R 1:localhost:3000; do echo Restarting…; done
+```
+
+4. Update your vite.config.ts with the provided host URL from srv.us in the allowedHosts configuration.

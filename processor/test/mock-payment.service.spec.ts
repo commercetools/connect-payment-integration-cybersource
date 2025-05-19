@@ -1,4 +1,4 @@
-import { describe, test, expect, afterEach, jest, beforeEach } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { ConfigResponse, ModifyPayment, StatusResponse } from '../src/services/types/operation.type';
 import { paymentSDK } from '../src/payment-sdk';
 import { DefaultPaymentService } from '@commercetools/connect-payments-sdk/dist/commercetools/services/ct-payment.service';
@@ -183,7 +183,7 @@ describe('mock-payment.service', () => {
     jest.spyOn(FastifyContext, 'getProcessorUrlFromContext').mockReturnValue('http://127.0.0.1');
     jest.spyOn(DefaultPaymentService.prototype, 'updatePayment').mockReturnValue(Promise.resolve(mockGetPaymentResult));
 
-    const result = await mockPaymentService.createPayment(createPaymentOpts);
+    const result = await mockPaymentService.actionProcessPayment(createPaymentOpts);
     expect(result?.paymentReference).toStrictEqual('123456');
   });
 
@@ -202,7 +202,7 @@ describe('mock-payment.service', () => {
     jest.spyOn(FastifyContext, 'getProcessorUrlFromContext').mockReturnValue('http://127.0.0.1');
     jest.spyOn(DefaultPaymentService.prototype, 'updatePayment').mockReturnValue(Promise.resolve(mockGetPaymentResult));
 
-    const result = await mockPaymentService.createPayment(createPaymentOpts);
+    const result = await mockPaymentService.actionProcessPayment(createPaymentOpts);
     expect(result?.paymentReference).toStrictEqual('123456');
   });
 
@@ -223,7 +223,7 @@ describe('mock-payment.service', () => {
     jest.spyOn(FastifyContext, 'getProcessorUrlFromContext').mockReturnValue('http://127.0.0.1');
     jest.spyOn(DefaultPaymentService.prototype, 'updatePayment').mockReturnValue(Promise.resolve(mockGetPaymentResult));
 
-    const result = await mockPaymentService.createPayment(createPaymentOpts);
+    const result = await mockPaymentService.actionProcessPayment(createPaymentOpts);
     expect(result?.paymentReference).toStrictEqual('123456');
   });
 
@@ -241,7 +241,7 @@ describe('mock-payment.service', () => {
     jest.spyOn(DefaultCartService.prototype, 'addPayment').mockReturnValue(Promise.resolve(mockGetCartResult()));
     jest.spyOn(FastifyContext, 'getProcessorUrlFromContext').mockReturnValue('http://127.0.0.1');
 
-    const resultPromise = mockPaymentService.createPayment(createPaymentOpts);
+    const resultPromise = mockPaymentService.actionProcessPayment(createPaymentOpts);
 
     await expect(resultPromise).rejects.toThrow('A value is required for field poNumber.');
   });

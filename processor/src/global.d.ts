@@ -18,3 +18,16 @@ declare module 'fastify' {
     correlationId?: string;
   }
 }
+
+declare global {
+  namespace NodeJS {
+    interface ProcessEnv {
+      CYBERSOURCE_MERCHANT_ID: string;
+      CYBERSOURCE_KEY_ID: string;
+      CYBERSOURCE_SECRET_KEY: string;
+      CYBERSOURCE_ENVIRONMENT?: string;
+    }
+  }
+}
+
+export {};
