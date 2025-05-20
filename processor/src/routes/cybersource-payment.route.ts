@@ -104,55 +104,37 @@ export async function cybersourcePaymentRoutes(
    * Webhook endpoint to receive notifications from Cybersource
    * This endpoint doesn't require session authentication as it's called by Cybersource
    */
-  fastify.post<{
+  fastify.get<{
     Body: Record<string, unknown>;
-    Reply: { received: boolean } | ErrorResponseDTO;
+    Reply: { received: boolean; timestamp: number; dateTime: string } | ErrorResponseDTO;
   }>(
-    '/webhooks/cybersource',
+    '/webhooks/health',
     {
       schema: {
-        body: Type.Object({}),
         response: {
           200: Type.Object({
             received: Type.Boolean(),
+            timestamp: Type.Number(),
+            dateTime: Type.String(),
           }),
-          400: ErrorResponseSchema,
-          500: ErrorResponseSchema,
         },
       },
     },
     async (request, reply) => {
-      try {
-        appLogger.info(
-          {
-            route: '/webhooks/cybersource',
-            headers: request.headers,
-            bodyPreview: JSON.stringify(request.body).substring(0, 200) + '...',
-          },
-          'Webhook notification received',
-        );
+      appLogger.info(
+        {
+          route: '/webhooks/health',
+          headers: request.headers,
+        },
+        'Webhook notification health check received',
+      );
 
-        const result = await opts.paymentService.processWebhookNotification(request.body);
-
-        appLogger.info(
-          {
-            paymentId: result.paymentId,
-            status: result.status,
-          },
-          'Webhook processed successfully',
-        );
-
-        return reply.status(200).send({ received: true });
-      } catch (error) {
-        appLogger.error(
-          { error: error instanceof Error ? error.message : 'Unknown error' },
-          'Failed to process webhook notification',
-        );
-
-        // We return 200 even for errors to prevent Cybersource from retrying
-        // But we log the error for monitoring
-        return reply.status(200).send({ received: true });
-      }
+      const now = new Date();
+      return reply.status(200).send({
+        received: true,
+        timestamp: now.getTime(),
+        dateTime: now.toISOString(),
+      });
     },
   );
 
