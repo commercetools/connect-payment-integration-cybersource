@@ -100,10 +100,25 @@ export async function cybersourcePaymentRoutes(
     },
   );
 
-  /**
-   * Webhook endpoint to receive notifications from Cybersource
-   * This endpoint doesn't require session authentication as it's called by Cybersource
-   */
+  fastify.get<{
+    Reply: { received: boolean };
+    Querystring: {
+      paymentReference: string;
+      [key: string]: string;
+    };
+  }>('/webhooks/health_check', async (request, reply) => {
+    try {
+      return reply.status(200).send({ received: true });
+    } catch (error) {
+      appLogger.error(
+        { error: error instanceof Error ? error.message : 'Unknown error' },
+        'Failed to process payment details',
+      );
+
+      return reply.status(200).send({ received: true });
+    }
+  });
+
   fastify.post<{
     Body: Record<string, unknown>;
     Reply: { received: boolean } | ErrorResponseDTO;

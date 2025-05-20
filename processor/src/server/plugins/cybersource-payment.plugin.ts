@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { paymentSDK } from '../../payment-sdk';
 import { cybersourcePaymentRoutes } from '../../routes/cybersource-payment.route';
-import { CybersourcePaymentService } from '../../services/cybersource-payment.service';
+import CybersourcePaymentService from '../../services/cybersource-payment.service';
 
 export default async function (server: FastifyInstance) {
   const cybersourcePaymentService = new CybersourcePaymentService({
