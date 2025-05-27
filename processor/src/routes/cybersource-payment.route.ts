@@ -139,6 +139,45 @@ export async function cybersourcePaymentRoutes(
   );
 
   /**
+   * Webhook endpoint to receive notifications from Cybersource
+   * This endpoint doesn't require session authentication as it's called by Cybersource
+   */
+  fastify.post<{
+    Body: Record<string, unknown>;
+    Reply: { received: boolean; timestamp: number; dateTime: string } | ErrorResponseDTO;
+  }>(
+    '/webhooks/notifications',
+    {
+      schema: {
+        response: {
+          200: Type.Object({
+            received: Type.Boolean(),
+            timestamp: Type.Number(),
+            dateTime: Type.String(),
+          }),
+        },
+      },
+    },
+    async (request, reply) => {
+      appLogger.info(
+        {
+          route: '/webhooks/notifications',
+          headers: request.headers,
+          body: request.body,
+        },
+        'Webhook notification received',
+      );
+
+      const now = new Date();
+      return reply.status(200).send({
+        received: true,
+        timestamp: now.getTime(),
+        dateTime: now.toISOString(),
+      });
+    },
+  );
+
+  /**
    * Process a payment with Cybersource through the operations path
    */
   fastify.post<{
