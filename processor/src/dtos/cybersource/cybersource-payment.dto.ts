@@ -1,85 +1,88 @@
-import { Static, Type } from '@sinclair/typebox';
+import { Static, Type } from "@sinclair/typebox";
 
 /**
  * API Response Headers Schema
  */
-export const ApiResponseHeadersSchema = Type.Record(Type.String(), Type.Array(Type.String()));
+export const ApiResponseHeadersSchema = Type.Record(
+	Type.String(),
+	Type.Array(Type.String()),
+);
 
 /**
  * Generic API Response Schema
  */
 export const ApiResponseSchema = Type.Object({
-  statusCode: Type.Number(),
-  headers: ApiResponseHeadersSchema,
-  message: Type.String(),
-  data: Type.Optional(Type.Any()),
+	statusCode: Type.Number(),
+	headers: ApiResponseHeadersSchema,
+	message: Type.String(),
+	data: Type.Optional(Type.Any()),
 });
 
 /**
  * Error Response Schema
  */
 export const ErrorResponseSchema = Type.Object({
-  error: Type.String(),
-  message: Type.String(),
-  errors: Type.Optional(
-    Type.Array(
-      Type.Object({
-        code: Type.String(),
-        message: Type.String(),
-        field: Type.Optional(Type.String()),
-      }),
-    ),
-  ),
+	error: Type.String(),
+	message: Type.String(),
+	errors: Type.Optional(
+		Type.Array(
+			Type.Object({
+				code: Type.String(),
+				message: Type.String(),
+				field: Type.Optional(Type.String()),
+			}),
+		),
+	),
 });
 
 /**
  * Payment Resource Schema
  */
 export const PaymentResourceSchema = Type.Object({
-  name: Type.String(),
-  id: Type.String(),
+	name: Type.String(),
+	id: Type.String(),
 });
 
 /**
  * Payment Options Schema
  */
 export const PaymentOptionsSchema = Type.Object({
-  resources: Type.Array(PaymentResourceSchema),
-  type: Type.String(),
+	resources: Type.Array(PaymentResourceSchema),
+	type: Type.String(),
 });
 
 /**
  * Payment Method Schema
  */
 export const PaymentMethodSchema = Type.Object({
-  name: Type.String(),
+	name: Type.String(),
 });
 
 /**
  * Payment Type Schema
  */
 export const PaymentTypeSchema = Type.Object({
-  method: PaymentMethodSchema,
-  name: Type.String(),
+	method: PaymentMethodSchema,
+	name: Type.String(),
 });
 
 /**
  * Payment Information Schema
  */
 export const PaymentInformationSchema = Type.Object({
-  paymentType: PaymentTypeSchema,
+	paymentType: PaymentTypeSchema,
 });
 
 /**
  * Payment Response Schema
  */
 export const PaymentResponseSchema = Type.Object({
-  submitTimeUtc: Type.String(),
-  paymentOptions: Type.Array(Type.String()),
-  paymentInformation: PaymentInformationSchema,
-  id: Type.String(),
-  message: Type.String(),
-  status: Type.String(),
+	submitTimeUtc: Type.String(),
+	paymentOptions: Type.Array(Type.String()),
+	paymentInformation: PaymentInformationSchema,
+	id: Type.String(),
+	message: Type.String(),
+	status: Type.String(),
 });
 
 // Type exports
@@ -91,210 +94,222 @@ export type ErrorResponseDTO = Static<typeof ErrorResponseSchema>;
 export type PaymentResponseDTO = Static<typeof PaymentResponseSchema>;
 
 export const CaptureContextBillToSchema = Type.Object({
-  address1: Type.Optional(Type.String()),
-  address2: Type.Optional(Type.String()),
-  address3: Type.Optional(Type.String()),
-  address4: Type.Optional(Type.String()),
-  administrativeArea: Type.Optional(Type.String()),
-  buildingNumber: Type.Optional(Type.String()),
-  country: Type.Optional(Type.String()),
-  district: Type.Optional(Type.String()),
-  locality: Type.Optional(Type.String()),
-  postalCode: Type.Optional(Type.String()),
+	address1: Type.Optional(Type.String()),
+	address2: Type.Optional(Type.String()),
+	address3: Type.Optional(Type.String()),
+	address4: Type.Optional(Type.String()),
+	administrativeArea: Type.Optional(Type.String()),
+	buildingNumber: Type.Optional(Type.String()),
+	country: Type.Optional(Type.String()),
+	district: Type.Optional(Type.String()),
+	locality: Type.Optional(Type.String()),
+	postalCode: Type.Optional(Type.String()),
 });
 
 export const CapturePaymentRequestSchema = Type.Object({
-  transient_token: Type.String(),
+	transient_token: Type.String(),
 });
 
-export type CapturePaymentRequestDTO = Static<typeof CapturePaymentRequestSchema>;
+export type CapturePaymentRequestDTO = Static<
+	typeof CapturePaymentRequestSchema
+>;
 
 export const CaptureContextCompanySchema = Type.Object({
-  name: Type.Optional(Type.String()),
-  address1: Type.Optional(Type.String()),
-  address2: Type.Optional(Type.String()),
-  address3: Type.Optional(Type.String()),
-  address4: Type.Optional(Type.String()),
-  administrativeArea: Type.Optional(Type.String()),
-  buildingNumber: Type.Optional(Type.String()),
-  country: Type.Optional(Type.String()),
-  district: Type.Optional(Type.String()),
-  locality: Type.Optional(Type.String()),
-  postalCode: Type.Optional(Type.String()),
-  email: Type.Optional(Type.String()),
-  firstName: Type.Optional(Type.String()),
-  lastName: Type.Optional(Type.String()),
-  middleName: Type.Optional(Type.String()),
-  nameSuffix: Type.Optional(Type.String()),
-  title: Type.Optional(Type.String()),
-  phoneNumber: Type.Optional(Type.String()),
-  phoneType: Type.Optional(Type.String()),
+	name: Type.Optional(Type.String()),
+	address1: Type.Optional(Type.String()),
+	address2: Type.Optional(Type.String()),
+	address3: Type.Optional(Type.String()),
+	address4: Type.Optional(Type.String()),
+	administrativeArea: Type.Optional(Type.String()),
+	buildingNumber: Type.Optional(Type.String()),
+	country: Type.Optional(Type.String()),
+	district: Type.Optional(Type.String()),
+	locality: Type.Optional(Type.String()),
+	postalCode: Type.Optional(Type.String()),
+	email: Type.Optional(Type.String()),
+	firstName: Type.Optional(Type.String()),
+	lastName: Type.Optional(Type.String()),
+	middleName: Type.Optional(Type.String()),
+	nameSuffix: Type.Optional(Type.String()),
+	title: Type.Optional(Type.String()),
+	phoneNumber: Type.Optional(Type.String()),
+	phoneType: Type.Optional(Type.String()),
 });
 
 export const CaptureContextShipToSchema = Type.Object({
-  address1: Type.Optional(Type.String()),
-  address2: Type.Optional(Type.String()),
-  address3: Type.Optional(Type.String()),
-  address4: Type.Optional(Type.String()),
-  administrativeArea: Type.Optional(Type.String()),
-  buildingNumber: Type.Optional(Type.String()),
-  country: Type.Optional(Type.String()),
-  district: Type.Optional(Type.String()),
-  locality: Type.Optional(Type.String()),
-  postalCode: Type.Optional(Type.String()),
-  firstName: Type.Optional(Type.String()),
-  lastName: Type.Optional(Type.String()),
+	address1: Type.Optional(Type.String()),
+	address2: Type.Optional(Type.String()),
+	address3: Type.Optional(Type.String()),
+	address4: Type.Optional(Type.String()),
+	administrativeArea: Type.Optional(Type.String()),
+	buildingNumber: Type.Optional(Type.String()),
+	country: Type.Optional(Type.String()),
+	district: Type.Optional(Type.String()),
+	locality: Type.Optional(Type.String()),
+	postalCode: Type.Optional(Type.String()),
+	firstName: Type.Optional(Type.String()),
+	lastName: Type.Optional(Type.String()),
 });
 
 export const CaptureContextAmountDetailsSchema = Type.Object({
-  totalAmount: Type.String(),
-  currency: Type.String(),
-  country: Type.Optional(Type.String()),
-  billTo: Type.Optional(
-    Type.Object({
-      firstName: Type.Optional(Type.String()),
-      lastName: Type.Optional(Type.String()),
-      address1: Type.Optional(Type.String()),
-      address2: Type.Optional(Type.String()),
-      address3: Type.Optional(Type.String()),
-      locality: Type.Optional(Type.String()),
-      administrativeArea: Type.Optional(Type.String()),
-      postalCode: Type.Optional(Type.String()),
-      country: Type.Optional(Type.String()),
-      phoneNumber: Type.Optional(Type.String()),
-      email: Type.Optional(Type.String()),
-    }),
-  ),
+	totalAmount: Type.String(),
+	currency: Type.String(),
+	country: Type.Optional(Type.String()),
+	billTo: Type.Optional(
+		Type.Object({
+			firstName: Type.Optional(Type.String()),
+			lastName: Type.Optional(Type.String()),
+			address1: Type.Optional(Type.String()),
+			address2: Type.Optional(Type.String()),
+			address3: Type.Optional(Type.String()),
+			locality: Type.Optional(Type.String()),
+			administrativeArea: Type.Optional(Type.String()),
+			postalCode: Type.Optional(Type.String()),
+			country: Type.Optional(Type.String()),
+			phoneNumber: Type.Optional(Type.String()),
+			email: Type.Optional(Type.String()),
+		}),
+	),
 });
 
-export type CaptureContextAmountDetailsSchemaType = Static<typeof CaptureContextAmountDetailsSchema>;
+export type CaptureContextAmountDetailsSchemaType = Static<
+	typeof CaptureContextAmountDetailsSchema
+>;
 
 export const CaptureContextOrderInformationSchema = Type.Object({
-  amountDetails: CaptureContextAmountDetailsSchema,
-  billTo: Type.Optional(CaptureContextBillToSchema),
-  company: Type.Optional(CaptureContextCompanySchema),
-  shipTo: Type.Optional(CaptureContextShipToSchema),
+	amountDetails: CaptureContextAmountDetailsSchema,
+	billTo: Type.Optional(CaptureContextBillToSchema),
+	company: Type.Optional(CaptureContextCompanySchema),
+	shipTo: Type.Optional(CaptureContextShipToSchema),
 });
 
 export const CaptureContextCaptureMandateSchema = Type.Object({
-  billingType: Type.String(),
-  requestEmail: Type.Boolean(),
-  requestPhone: Type.Boolean(),
-  requestShipping: Type.Boolean(),
-  shipToCountries: Type.Optional(Type.Array(Type.String())),
-  showAcceptedNetworkIcons: Type.Boolean(),
-  requestSaveCard: Type.Optional(Type.Boolean()),
-  comboCard: Type.Optional(Type.Boolean()),
+	billingType: Type.String(),
+	requestEmail: Type.Boolean(),
+	requestPhone: Type.Boolean(),
+	requestShipping: Type.Boolean(),
+	shipToCountries: Type.Optional(Type.Array(Type.String())),
+	showAcceptedNetworkIcons: Type.Boolean(),
+	requestSaveCard: Type.Optional(Type.Boolean()),
+	comboCard: Type.Optional(Type.Boolean()),
 });
 
 export const CaptureContextTransientTokenResponseOptionsSchema = Type.Object({
-  includeCardPrefix: Type.Optional(Type.Boolean()),
+	includeCardPrefix: Type.Optional(Type.Boolean()),
 });
 
 export const CaptureContextRequestSchema = Type.Object({
-  clientVersion: Type.String(),
-  targetOrigins: Type.Array(Type.String()),
-  allowedCardNetworks: Type.Array(Type.String()),
-  allowedPaymentTypes: Type.Array(Type.String()),
-  country: Type.String(),
-  locale: Type.String(),
-  captureMandate: CaptureContextCaptureMandateSchema,
-  orderInformation: CaptureContextOrderInformationSchema,
-  transientTokenResponseOptions: Type.Optional(CaptureContextTransientTokenResponseOptionsSchema),
+	clientVersion: Type.String(),
+	targetOrigins: Type.Array(Type.String()),
+	allowedCardNetworks: Type.Array(Type.String()),
+	allowedPaymentTypes: Type.Array(Type.String()),
+	country: Type.String(),
+	locale: Type.String(),
+	captureMandate: CaptureContextCaptureMandateSchema,
+	orderInformation: CaptureContextOrderInformationSchema,
+	transientTokenResponseOptions: Type.Optional(
+		CaptureContextTransientTokenResponseOptionsSchema,
+	),
 
-  completeMandate: Type.Optional(
-    Type.Object({
-      type: Type.Union([
-        Type.Literal('AUTH'), // Use this value to authorize a payment without capturing it immediately.
-        Type.Literal('CAPTURE'), // Use this value to capture the payment immediately during the transaction.
-      ]),
-      decisionManager: Type.Boolean(),
-    }),
-  ),
+	completeMandate: Type.Optional(
+		Type.Object({
+			type: Type.Union([
+				Type.Literal("AUTH"), // Use this value to authorize a payment without capturing it immediately.
+				Type.Literal("CAPTURE"), // Use this value to capture the payment immediately during the transaction.
+			]),
+			decisionManager: Type.Boolean(),
+		}),
+	),
 });
 
 export const ProcessPaymentRequestSchema = Type.Object({
-  transientToken: Type.String(),
-  captureContentToken: Type.String(),
+	transientToken: Type.String(),
+	captureContentToken: Type.String(),
 });
 
-export type ProcessPaymentRequestDTO = Static<typeof ProcessPaymentRequestSchema>;
+export type ProcessPaymentRequestDTO = Static<
+	typeof ProcessPaymentRequestSchema
+>;
 
-export type CaptureContextRequestDTO = Static<typeof CaptureContextRequestSchema>;
+export type CaptureContextRequestDTO = Static<
+	typeof CaptureContextRequestSchema
+>;
 
 export type CybersourceCaptureContext = CaptureContextRequestDTO;
 
 export type CybersourcePaymentRequest = {
-  clientReferenceInformation: {
-    code: string;
-  };
-  paymentInformation: {
-    card: {
-      number: string;
-      expirationMonth?: string;
-      expirationYear?: string;
-      securityCode?: string;
-    };
-  };
-  orderInformation: {
-    amountDetails: {
-      totalAmount: string;
-      currency: string;
-    };
-    billTo: {
-      firstName: string;
-      lastName: string;
-      address1: string;
-      locality: string;
-      administrativeArea: string;
-      postalCode: string;
-      country: string;
-      email: string;
-      phoneNumber: string;
-    };
-  };
+	clientReferenceInformation: {
+		code: string;
+	};
+	paymentInformation: {
+		card: {
+			number: string;
+			expirationMonth?: string;
+			expirationYear?: string;
+			securityCode?: string;
+		};
+	};
+	orderInformation: {
+		amountDetails: {
+			totalAmount: string;
+			currency: string;
+		};
+		billTo: {
+			firstName: string;
+			lastName: string;
+			address1: string;
+			locality: string;
+			administrativeArea: string;
+			postalCode: string;
+			country: string;
+			email: string;
+			phoneNumber: string;
+		};
+	};
 };
 
 export type CybersourcePaymentResponse = {
-  id: string;
-  status: string;
-  processingInformation?: {
-    status?: string;
-    reasonCode?: string;
-  };
+	id: string;
+	status: string;
+	processingInformation?: {
+		status?: string;
+		reasonCode?: string;
+	};
 };
 
 export const CybersourceTransactionSchema = Type.Object({
-  id: Type.Optional(Type.String()),
-  rootId: Type.Optional(Type.String()),
-  reconciliationId: Type.Optional(Type.String()),
-  merchantId: Type.Optional(Type.String()),
-  submitTimeUTC: Type.Optional(Type.String()),
-  status: Type.Optional(Type.String()),
-  applicationInformation: Type.Optional(Type.Any()),
-  buyerInformation: Type.Optional(Type.Any()),
-  clientReferenceInformation: Type.Optional(Type.Any()),
-  consumerAuthenticationInformation: Type.Optional(Type.Any()),
-  deviceInformation: Type.Optional(Type.Any()),
-  errorInformation: Type.Optional(Type.Any()),
-  installmentInformation: Type.Optional(Type.Any()),
-  fraudMarkingInformation: Type.Optional(Type.Any()),
-  healthCareInformation: Type.Optional(Type.Any()),
-  merchantDefinedInformation: Type.Optional(Type.Array(Type.Any())),
-  merchantInformation: Type.Optional(Type.Any()),
-  orderInformation: Type.Optional(Type.Any()),
-  paymentInformation: Type.Optional(Type.Any()),
-  paymentInsightsInformation: Type.Optional(Type.Any()),
-  payoutOptions: Type.Optional(Type.Any()),
-  unscheduledPaymentInformation: Type.Optional(Type.Any()),
-  processingInformation: Type.Optional(Type.Any()),
-  processorInformation: Type.Optional(Type.Any()),
-  recurringPaymentInformation: Type.Optional(Type.Any()),
-  pointOfSaleInformation: Type.Optional(Type.Any()),
-  riskInformation: Type.Optional(Type.Any()),
-  senderInformation: Type.Optional(Type.Any()),
-  tokenInformation: Type.Optional(Type.Any()),
-  links: Type.Optional(Type.Any()),
+	id: Type.Optional(Type.String()),
+	rootId: Type.Optional(Type.String()),
+	reconciliationId: Type.Optional(Type.String()),
+	merchantId: Type.Optional(Type.String()),
+	submitTimeUTC: Type.Optional(Type.String()),
+	status: Type.Optional(Type.String()),
+	applicationInformation: Type.Optional(Type.Any()),
+	buyerInformation: Type.Optional(Type.Any()),
+	clientReferenceInformation: Type.Optional(Type.Any()),
+	consumerAuthenticationInformation: Type.Optional(Type.Any()),
+	deviceInformation: Type.Optional(Type.Any()),
+	errorInformation: Type.Optional(Type.Any()),
+	installmentInformation: Type.Optional(Type.Any()),
+	fraudMarkingInformation: Type.Optional(Type.Any()),
+	healthCareInformation: Type.Optional(Type.Any()),
+	merchantDefinedInformation: Type.Optional(Type.Array(Type.Any())),
+	merchantInformation: Type.Optional(Type.Any()),
+	orderInformation: Type.Optional(Type.Any()),
+	paymentInformation: Type.Optional(Type.Any()),
+	paymentInsightsInformation: Type.Optional(Type.Any()),
+	payoutOptions: Type.Optional(Type.Any()),
+	unscheduledPaymentInformation: Type.Optional(Type.Any()),
+	processingInformation: Type.Optional(Type.Any()),
+	processorInformation: Type.Optional(Type.Any()),
+	recurringPaymentInformation: Type.Optional(Type.Any()),
+	pointOfSaleInformation: Type.Optional(Type.Any()),
+	riskInformation: Type.Optional(Type.Any()),
+	senderInformation: Type.Optional(Type.Any()),
+	tokenInformation: Type.Optional(Type.Any()),
+	links: Type.Optional(Type.Any()),
 });
 
-export type CybersourceTransactionDTO = Static<typeof CybersourceTransactionSchema>;
+export type CybersourceTransactionDTO = Static<
+	typeof CybersourceTransactionSchema
+>;
