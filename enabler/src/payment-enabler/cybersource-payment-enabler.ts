@@ -1,7 +1,7 @@
-import { CardBuilder } from "../components/payment-methods/card/card";
-import { InvoiceBuilder } from "../components/payment-methods/invoice/invoice";
-import { PurchaseOrderBuilder } from "../components/payment-methods/purchase-order/purchase-order";
-import { CybersourcePaymentSDK } from "../cybersource-payment-s-d-k.ts";
+import {CardBuilder} from "../components/payment-methods/card/card";
+import {InvoiceBuilder} from "../components/payment-methods/invoice/invoice";
+import {PurchaseOrderBuilder} from "../components/payment-methods/purchase-order/purchase-order";
+import {CybersourcePaymentSDK} from "../cybersource-payment-s-d-k.ts";
 
 import {
     DropinType,
@@ -11,7 +11,7 @@ import {
     PaymentEnabler,
     PaymentResult,
 } from "./payment-enabler";
-import { DropinEmbeddedBuilder } from "../dropin/dropin-embedded";
+import {DropinEmbeddedBuilder} from "../dropin/dropin-embedded";
 
 declare global {
     interface ImportMeta {
@@ -167,7 +167,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
             }
         } catch (error) {
             console.error('Error fetching config:', error);
-            // Fallback to default configuration if we can't fetch it
             const sdkOptions = {
                 environment: "test",
                 authToken: options.authToken
@@ -211,7 +210,7 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
         sessionData: { id: string; context: string };
         paymentReference: string;
     }> {
-        const { baseOptions } = await this.setupData;
+        const {baseOptions} = await this.setupData;
 
         try {
             return await baseOptions.sdk.createSession(
@@ -258,7 +257,7 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
     async createComponentBuilder(
         type: string
     ): Promise<PaymentComponentBuilder | never> {
-        const { baseOptions, supportedComponents } = await this.setupData;
+        const {baseOptions, supportedComponents} = await this.setupData;
 
         if (!supportedComponents.has(type)) {
             throw new Error(
@@ -275,7 +274,7 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
     async createDropinBuilder(
         type: DropinType
     ): Promise<PaymentDropinBuilder | never> {
-        const { baseOptions, supportedDropins } = await this.setupData;
+        const {baseOptions, supportedDropins} = await this.setupData;
 
         if (!supportedDropins.has(type)) {
             throw new Error(

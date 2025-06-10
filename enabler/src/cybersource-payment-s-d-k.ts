@@ -6,6 +6,14 @@ export interface CybersourcePaymentSDKOptions {
     authToken?: string;
 }
 
+export interface CybersourcePayment {
+    processorUrl: string,
+    sessionId: string,
+    transientToken: string,
+    captureContentToken: string
+
+}
+
 export interface InitialCaptureContextRequest {
     processorUrl: string,
     sessionId: string,
@@ -425,6 +433,8 @@ export class CybersourcePaymentSDK {
             const responseData = await response.json();
 
             const captureContext = responseData.captureContext;
+
+
             const [, payloadBase64] = captureContext.split('.');
             const payload = JSON.parse(atob(payloadBase64));
 
@@ -440,6 +450,7 @@ export class CybersourcePaymentSDK {
             throw error;
         }
     }
+
 
     /**
      * Show a specific step in the payment flow
@@ -519,7 +530,6 @@ export class CybersourcePaymentSDK {
                 throw new Error('Missing required capture context data');
             }
 
-            // Set capture context in the form
             const captureContextElement = document.getElementById("captureContext");
             if (captureContextElement) {
                 captureContextElement.setAttribute('value', captureContext);
@@ -541,8 +551,6 @@ export class CybersourcePaymentSDK {
 
             await scriptLoaded;
 
-            const authForm = document.getElementById("authForm");
-            const transientToken = document.getElementById("transientToken");
 
             const showArgs = {
                 containers: {
@@ -550,53 +558,41 @@ export class CybersourcePaymentSDK {
                 }
             };
 
-            // Optional sidebar configuration
-            const sidebar = {
-                // Add any sidebar configuration options here if needed
-            };
 
             try {
 
                 const Accept = (window as any).Accept;
 
                 const accept = await Accept(captureContext);
-                const up = await accept.unifiedPayments(sidebar);
+                const up = await accept.unifiedPayments(true);
 
 
-                const tt = await up.show(showArgs);
+                const captureContentToken = await up.show(showArgs);
 
 
-                // const response = await this.processPayment(processorUrl, sessionId, tt, paymentDetails.billTo);
-                // console.log('Payment processing response:', response);
-
-                // try {
-                //     const statusUpdate = await this.updatePaymentStatus(
-                //         processorUrl,
-                //         sessionId,
-                //         response.paymentReference,
-                //         response.transactionId
-                //     );
-                //     console.log('Payment status updated successfully:', statusUpdate);
-                // } catch (updateError) {
-                //     console.error('Failed to update payment status:', updateError);
-                //
-                // }
+                const transientToken = await up.complete(captureContentToken);
 
 
-                if (transientToken) {
-                    transientToken.setAttribute('value', tt);
+                if (!transientToken) {
+                    throw new Error('Invalid payment response');
                 }
 
-                if (authForm && authForm instanceof HTMLFormElement) {
-                    // create payment on coco
-                    // update the payment to close the cart
-                    authForm.submit();
+                const details: CybersourcePayment = {
+                    processorUrl,
+                    sessionId,
+                    captureContentToken,
+                    transientToken
                 }
 
-
+                this.actionProcessPayment(details).then(paymentResponse => {
+                    console.log("Payment processed successfully:", paymentResponse);
+                }).catch(error => {
+                    console.error("Error processing payment:", error);
+                    console.error("Payment processing failed:", error);
+                })
                 onComplete({
                     isSuccess: true,
-                    paymentReference: tt
+                    paymentReference: captureContentToken
                 });
             } catch (error) {
                 console.error("Payment error:", error);
@@ -615,6 +611,35 @@ export class CybersourcePaymentSDK {
             onError(error instanceof Error ? error : new Error(String(error)));
         }
     }
+
+    async actionProcessPayment(paymentDetails: CybersourcePayment) {
+        try {
+
+            const {transientToken, captureContentToken, sessionId, processorUrl} = paymentDetails;
+            const headers = this.getHeaders(sessionId);
+
+
+            const response = await fetch(`${processorUrl}/payments/process`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    transientToken,
+                    captureContentToken
+                }),
+            });
+
+            if (!response.ok) {
+                console.error(`Failed to update payment status: ${response.statusText}`);
+                throw new Error(`Failed to update payment status: ${response.statusText}`);
+            }
+
+            return await response.json();
+        } catch (error) {
+            console.error('Error updating payment status:', error);
+            throw error;
+        }
+    }
+
 
     /**
      * Get request headers with authorization

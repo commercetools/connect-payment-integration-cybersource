@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyPluginOptions } from 'fastify';
+import type { FastifyInstance, FastifyPluginOptions } from 'fastify';
 import CybersourcePaymentService from '../services/cybersource-payment.service';
 
 import {
@@ -17,6 +17,12 @@ import {
   SessionQueryParamAuthenticationHook,
 } from '@commercetools/connect-payments-sdk';
 import { Type } from '@sinclair/typebox';
+import {
+  PaymentIntentRequestSchema,
+  PaymentIntentRequestSchemaDTO,
+  PaymentIntentResponseSchema,
+  PaymentIntentResponseSchemaDTO,
+} from '../dtos/operations/payment-intents.dto';
 
 type PaymentRoutesOptions = {
   paymentService: CybersourcePaymentService;
@@ -104,13 +110,72 @@ export async function cybersourcePaymentRoutes(
    * Webhook endpoint to receive notifications from Cybersource
    * This endpoint doesn't require session authentication as it's called by Cybersource
    */
+  fastify.post<{
+    Body: Record<string, unknown>;
+    Reply: { received: boolean } | ErrorResponseDTO;
+  }>(
+    '/webhooks/cybersource',
+    {
+      schema: {
+        body: Type.Object({}),
+        response: {
+          200: Type.Object({
+            received: Type.Boolean(),
+          }),
+          400: ErrorResponseSchema,
+          500: ErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        appLogger.info(
+          {
+            route: '/webhooks/cybersource',
+            headers: request.headers,
+            bodyPreview: JSON.stringify(request.body).substring(0, 200) + '...',
+          },
+          'Webhook notification received',
+        );
+
+        const result = await opts.paymentService.processWebhookNotification(request.body);
+
+        appLogger.info(
+          {
+            paymentId: result.paymentId,
+            status: result.status,
+          },
+          'Webhook processed successfully',
+        );
+
+        return reply.status(200).send({ received: true });
+      } catch (error) {
+        appLogger.error(
+          { error: error instanceof Error ? error.message : 'Unknown error' },
+          'Failed to process webhook notification',
+        );
+
+        // We return 200 even for errors to prevent Cybersource from retrying
+        // But we log the error for monitoring
+        return reply.status(200).send({ received: true });
+      }
+    },
+  );
+
   fastify.get<{
     Body: Record<string, unknown>;
     Reply: { received: boolean; timestamp: number; dateTime: string } | ErrorResponseDTO;
+    Querystring: {
+      healthCheck?: string;
+      [key: string]: string | undefined;
+    };
   }>(
-    '/webhooks/health',
+    '/webhooks/notifications',
     {
       schema: {
+        querystring: Type.Object({
+          healthCheck: Type.Optional(Type.String()),
+        }),
         response: {
           200: Type.Object({
             received: Type.Boolean(),
@@ -123,8 +188,10 @@ export async function cybersourcePaymentRoutes(
     async (request, reply) => {
       appLogger.info(
         {
-          route: '/webhooks/health',
+          route: '/webhooks/notifications',
+          method: 'GET',
           headers: request.headers,
+          query: request.query,
         },
         'Webhook notification health check received',
       );
@@ -138,10 +205,6 @@ export async function cybersourcePaymentRoutes(
     },
   );
 
-  /**
-   * Webhook endpoint to receive notifications from Cybersource
-   * This endpoint doesn't require session authentication as it's called by Cybersource
-   */
   fastify.post<{
     Body: Record<string, unknown>;
     Reply: { received: boolean; timestamp: number; dateTime: string } | ErrorResponseDTO;
@@ -177,14 +240,83 @@ export async function cybersourcePaymentRoutes(
     },
   );
 
-  /**
-   * Process a payment with Cybersource through the operations path
-   */
+  fastify.post<{
+    Body: Record<string, unknown>;
+    Reply: { received: boolean; timestamp: number; dateTime: string } | ErrorResponseDTO;
+  }>(
+    '/webhooks/process',
+    {
+      schema: {
+        response: {
+          200: Type.Object({
+            received: Type.Boolean(),
+            timestamp: Type.Number(),
+            dateTime: Type.String(),
+          }),
+        },
+      },
+    },
+    async (request, reply) => {
+      appLogger.info(
+        {
+          route: '/webhooks/process',
+          headers: request.headers,
+          body: request.body,
+        },
+        '**** PROCESSING TRANSACTION STATUS ',
+      );
+
+      const now = new Date();
+      return reply.status(200).send({
+        received: true,
+        timestamp: now.getTime(),
+        dateTime: now.toISOString(),
+      });
+    },
+  );
+
+  fastify.post<{
+    Body: PaymentIntentRequestSchemaDTO;
+    Reply: PaymentIntentResponseSchemaDTO;
+    Params: { id: string };
+  }>(
+    '/payment-intents/:id',
+    {
+      preHandler: [
+        opts.oauth2AuthHook.authenticate(),
+        opts.authorizationHook.authorize('manage_project', 'manage_checkout_payment_intents'),
+      ],
+      schema: {
+        params: {
+          $id: 'paramsSchema',
+          type: 'object',
+          properties: {
+            id: Type.String(),
+          },
+          required: ['id'],
+        },
+        body: PaymentIntentRequestSchema,
+        response: {
+          200: PaymentIntentResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const resp = await opts.paymentService.modifyPayment({
+        paymentId: id,
+        data: request.body,
+      });
+
+      return reply.status(200).send(resp);
+    },
+  );
+
   fastify.post<{
     Body: ProcessPaymentRequestDTO;
     Reply: { paymentReference: string; transactionId: string; status: string } | ErrorResponseDTO;
   }>(
-    '/payments',
+    '/payments/process',
     {
       schema: {
         body: ProcessPaymentRequestSchema,
@@ -207,6 +339,14 @@ export async function cybersourcePaymentRoutes(
               ),
             ),
           }),
+          401: Type.Object({
+            error: Type.String(),
+            message: Type.String(),
+          }),
+          404: Type.Object({
+            error: Type.String(),
+            message: Type.String(),
+          }),
           500: ErrorResponseSchema,
         },
       },
@@ -217,8 +357,8 @@ export async function cybersourcePaymentRoutes(
         const payment = await opts.paymentService.actionProcessPayment(request.body);
 
         return reply.status(200).send({
-          paymentReference: payment.paymentReference,
-          transactionId: payment.transactionId,
+          paymentReference: payment.paymentInformation.paymentType.name,
+          transactionId: payment.id,
           status: payment.status,
         });
       } catch (error) {

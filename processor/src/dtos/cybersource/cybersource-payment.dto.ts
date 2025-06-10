@@ -201,25 +201,21 @@ export const CaptureContextRequestSchema = Type.Object({
   captureMandate: CaptureContextCaptureMandateSchema,
   orderInformation: CaptureContextOrderInformationSchema,
   transientTokenResponseOptions: Type.Optional(CaptureContextTransientTokenResponseOptionsSchema),
+
+  completeMandate: Type.Optional(
+    Type.Object({
+      type: Type.Union([
+        Type.Literal('AUTH'), // Use this value to authorize a payment without capturing it immediately.
+        Type.Literal('CAPTURE'), // Use this value to capture the payment immediately during the transaction.
+      ]),
+      decisionManager: Type.Boolean(),
+    }),
+  ),
 });
 
 export const ProcessPaymentRequestSchema = Type.Object({
   transientToken: Type.String(),
-  billTo: Type.Optional(
-    Type.Object({
-      firstName: Type.Optional(Type.String()),
-      lastName: Type.Optional(Type.String()),
-      address1: Type.Optional(Type.String()),
-      address2: Type.Optional(Type.String()),
-      address3: Type.Optional(Type.String()),
-      locality: Type.Optional(Type.String()),
-      administrativeArea: Type.Optional(Type.String()),
-      postalCode: Type.Optional(Type.String()),
-      country: Type.Optional(Type.String()),
-      phoneNumber: Type.Optional(Type.String()),
-      email: Type.Optional(Type.String()),
-    }),
-  ),
+  captureContentToken: Type.String(),
 });
 
 export type ProcessPaymentRequestDTO = Static<typeof ProcessPaymentRequestSchema>;
@@ -267,3 +263,38 @@ export type CybersourcePaymentResponse = {
     reasonCode?: string;
   };
 };
+
+export const CybersourceTransactionSchema = Type.Object({
+  id: Type.Optional(Type.String()),
+  rootId: Type.Optional(Type.String()),
+  reconciliationId: Type.Optional(Type.String()),
+  merchantId: Type.Optional(Type.String()),
+  submitTimeUTC: Type.Optional(Type.String()),
+  status: Type.Optional(Type.String()),
+  applicationInformation: Type.Optional(Type.Any()),
+  buyerInformation: Type.Optional(Type.Any()),
+  clientReferenceInformation: Type.Optional(Type.Any()),
+  consumerAuthenticationInformation: Type.Optional(Type.Any()),
+  deviceInformation: Type.Optional(Type.Any()),
+  errorInformation: Type.Optional(Type.Any()),
+  installmentInformation: Type.Optional(Type.Any()),
+  fraudMarkingInformation: Type.Optional(Type.Any()),
+  healthCareInformation: Type.Optional(Type.Any()),
+  merchantDefinedInformation: Type.Optional(Type.Array(Type.Any())),
+  merchantInformation: Type.Optional(Type.Any()),
+  orderInformation: Type.Optional(Type.Any()),
+  paymentInformation: Type.Optional(Type.Any()),
+  paymentInsightsInformation: Type.Optional(Type.Any()),
+  payoutOptions: Type.Optional(Type.Any()),
+  unscheduledPaymentInformation: Type.Optional(Type.Any()),
+  processingInformation: Type.Optional(Type.Any()),
+  processorInformation: Type.Optional(Type.Any()),
+  recurringPaymentInformation: Type.Optional(Type.Any()),
+  pointOfSaleInformation: Type.Optional(Type.Any()),
+  riskInformation: Type.Optional(Type.Any()),
+  senderInformation: Type.Optional(Type.Any()),
+  tokenInformation: Type.Optional(Type.Any()),
+  links: Type.Optional(Type.Any()),
+});
+
+export type CybersourceTransactionDTO = Static<typeof CybersourceTransactionSchema>;
