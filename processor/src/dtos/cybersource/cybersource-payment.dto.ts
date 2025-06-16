@@ -1,4 +1,4 @@
-import { Static, Type } from "@sinclair/typebox";
+import { type Static, Type } from "@sinclair/typebox";
 
 /**
  * API Response Headers Schema
@@ -213,10 +213,7 @@ export const CaptureContextRequestSchema = Type.Object({
 
 	completeMandate: Type.Optional(
 		Type.Object({
-			type: Type.Union([
-				Type.Literal("AUTH"), // Use this value to authorize a payment without capturing it immediately.
-				Type.Literal("CAPTURE"), // Use this value to capture the payment immediately during the transaction.
-			]),
+			type: Type.Union([Type.Literal("AUTH"), Type.Literal("CAPTURE")]),
 			decisionManager: Type.Boolean(),
 		}),
 	),
@@ -225,6 +222,10 @@ export const CaptureContextRequestSchema = Type.Object({
 export const ProcessPaymentRequestSchema = Type.Object({
 	transientToken: Type.String(),
 	captureContentToken: Type.String(),
+});
+
+export const ProcessPaymentResponseSchema = Type.Object({
+	payment: Type.Any(),
 });
 
 export type ProcessPaymentRequestDTO = Static<
@@ -312,4 +313,279 @@ export const CybersourceTransactionSchema = Type.Object({
 
 export type CybersourceTransactionDTO = Static<
 	typeof CybersourceTransactionSchema
+>;
+
+export const TransactionApplicationInformationSchema = Type.Object({
+	reasonCode: Type.Optional(Type.Number()),
+	applications: Type.Optional(
+		Type.Array(
+			Type.Object({
+				name: Type.String(),
+				reasonCode: Type.Optional(Type.String()),
+				rCode: Type.Optional(Type.String()),
+				rFlag: Type.Optional(Type.String()),
+				reconciliationId: Type.Optional(Type.String()),
+				rMessage: Type.Optional(Type.String()),
+				returnCode: Type.Optional(Type.Number()),
+			}),
+		),
+	),
+});
+
+export const TransactionErrorInformationSchema = Type.Object({
+	message: Type.Optional(Type.String()),
+});
+
+export const MerchantDescriptorSchema = Type.Object({
+	name: Type.Optional(Type.String()),
+});
+
+export const TransactionMerchantInformationSchema = Type.Object({
+	merchantDescriptor: Type.Optional(MerchantDescriptorSchema),
+});
+
+export const TransactionAddressSchema = Type.Object({
+	firstName: Type.Optional(Type.String()),
+	lastName: Type.Optional(Type.String()),
+	address1: Type.Optional(Type.String()),
+	address2: Type.Optional(Type.String()),
+	locality: Type.Optional(Type.String()),
+	administrativeArea: Type.Optional(Type.String()),
+	postalCode: Type.Optional(Type.String()),
+	country: Type.Optional(Type.String()),
+	phoneNumber: Type.Optional(Type.String()),
+	email: Type.Optional(Type.String()),
+});
+
+export const TransactionAmountDetailsSchema = Type.Object({
+	totalAmount: Type.Optional(Type.String()),
+	currency: Type.Optional(Type.String()),
+	taxAmount: Type.Optional(Type.String()),
+	authorizedAmount: Type.Optional(Type.String()),
+});
+
+export const TransactionLineItemSchema = Type.Object({
+	productCode: Type.Optional(Type.String()),
+	taxAmount: Type.Optional(Type.Number()),
+	quantity: Type.Optional(Type.Number()),
+	unitPrice: Type.Optional(Type.Number()),
+});
+
+export const TransactionOrderInformationSchema = Type.Object({
+	billTo: Type.Optional(TransactionAddressSchema),
+	shipTo: Type.Optional(TransactionAddressSchema),
+	amountDetails: Type.Optional(TransactionAmountDetailsSchema),
+	shippingDetails: Type.Optional(Type.Object({})),
+	invoiceDetails: Type.Optional(Type.Object({})),
+	lineItems: Type.Optional(Type.Array(TransactionLineItemSchema)),
+});
+
+export const TransactionCardInfoSchema = Type.Object({
+	suffix: Type.Optional(Type.String()),
+	prefix: Type.Optional(Type.String()),
+	expirationMonth: Type.Optional(Type.String()),
+	expirationYear: Type.Optional(Type.String()),
+	type: Type.Optional(Type.String()),
+});
+
+export const TransactionPaymentTypeSchema = Type.Object({
+	name: Type.Optional(Type.String()),
+	type: Type.Optional(Type.String()),
+	method: Type.Optional(Type.String()),
+});
+
+export const TransactionFluidDataSchema = Type.Object({
+	descriptor: Type.Optional(Type.String()),
+});
+
+export const TransactionIssuerInformationSchema = Type.Object({
+	country: Type.Optional(Type.String()),
+});
+
+export const TransactionPaymentInformationSchema = Type.Object({
+	customer: Type.Optional(Type.Object({})),
+	paymentInstrument: Type.Optional(Type.Object({})),
+	instrumentIdentifier: Type.Optional(Type.Object({})),
+	shippingAddress: Type.Optional(Type.Object({})),
+	paymentType: Type.Optional(TransactionPaymentTypeSchema),
+	card: Type.Optional(TransactionCardInfoSchema),
+	invoice: Type.Optional(Type.Object({})),
+	accountFeatures: Type.Optional(Type.Object({})),
+	fluidData: Type.Optional(TransactionFluidDataSchema),
+	issuerInformation: Type.Optional(TransactionIssuerInformationSchema),
+	paymentAccountInformation: Type.Optional(
+		Type.Object({
+			card: Type.Optional(Type.Object({})),
+			features: Type.Optional(Type.Object({})),
+			network: Type.Optional(Type.Object({})),
+		}),
+	),
+});
+
+export const TransactionProcessingInformationSchema = Type.Object({
+	paymentSolution: Type.Optional(Type.String()),
+	commerceIndicator: Type.Optional(Type.String()),
+	commerceIndicatorLabel: Type.Optional(Type.String()),
+	authorizationOptions: Type.Optional(
+		Type.Object({
+			authType: Type.Optional(Type.String()),
+			initiator: Type.Optional(
+				Type.Object({
+					merchantInitiatedTransaction: Type.Optional(Type.Object({})),
+				}),
+			),
+			cardVerificationIndicator: Type.Optional(Type.Boolean()),
+		}),
+	),
+	bankTransferOptions: Type.Optional(Type.Object({})),
+	japanPaymentOptions: Type.Optional(Type.Object({})),
+	fundingOptions: Type.Optional(
+		Type.Object({
+			firstRecurringPayment: Type.Optional(Type.Boolean()),
+		}),
+	),
+	ecommerceIndicator: Type.Optional(Type.String()),
+	reconciliationId: Type.Optional(Type.String()),
+	captureOptions: Type.Optional(Type.Object({})),
+});
+
+export const TransactionProcessorInformationSchema = Type.Object({
+	processor: Type.Optional(
+		Type.Object({
+			name: Type.Optional(Type.String()),
+		}),
+	),
+	networkTransactionId: Type.Optional(Type.String()),
+	approvalCode: Type.Optional(Type.String()),
+	responseCode: Type.Optional(Type.String()),
+	avs: Type.Optional(
+		Type.Object({
+			code: Type.Optional(Type.String()),
+			codeRaw: Type.Optional(Type.String()),
+		}),
+	),
+	cardVerification: Type.Optional(Type.Object({})),
+	achVerification: Type.Optional(
+		Type.Object({
+			resultCodeRaw: Type.Optional(Type.String()),
+		}),
+	),
+	electronicVerificationResults: Type.Optional(Type.Object({})),
+});
+
+export const TransactionPointOfSaleInformationSchema = Type.Object({
+	terminalId: Type.Optional(Type.String()),
+});
+
+export const TransactionRiskInformationSchema = Type.Object({
+	profile: Type.Optional(
+		Type.Object({
+			name: Type.Optional(Type.String()),
+			decision: Type.Optional(Type.String()),
+		}),
+	),
+	rules: Type.Optional(
+		Type.Array(
+			Type.Object({
+				name: Type.Optional(Type.String()),
+				decision: Type.Optional(Type.String()),
+			}),
+		),
+	),
+	score: Type.Optional(
+		Type.Object({
+			factorCodes: Type.Optional(Type.Array(Type.String())),
+			result: Type.Optional(Type.Number()),
+		}),
+	),
+});
+
+export const TransactionLinkSchema = Type.Object({
+	href: Type.String(),
+	method: Type.String(),
+});
+
+export const TransactionLinksSchema = Type.Object({
+	self: Type.Optional(TransactionLinkSchema),
+});
+
+// Enhanced transaction schema that matches the detailed response
+export const CybersourceTransactionResponseSchema = Type.Object({
+	id: Type.String(),
+	rootId: Type.Optional(Type.String()),
+	reconciliationId: Type.Optional(Type.String()),
+	submitTimeUTC: Type.Optional(Type.String()),
+	merchantId: Type.Optional(Type.String()),
+	applicationInformation: Type.Optional(
+		TransactionApplicationInformationSchema,
+	),
+	buyerInformation: Type.Optional(Type.Object({})),
+	clientReferenceInformation: Type.Optional(
+		Type.Object({
+			code: Type.Optional(Type.String()),
+			applicationName: Type.Optional(Type.String()),
+			applicationVersion: Type.Optional(Type.String()),
+			partner: Type.Optional(Type.Object({})),
+		}),
+	),
+	consumerAuthenticationInformation: Type.Optional(
+		Type.Object({
+			eciRaw: Type.Optional(Type.String()),
+			strongAuthentication: Type.Optional(Type.Object({})),
+		}),
+	),
+	deviceInformation: Type.Optional(Type.Object({})),
+	errorInformation: Type.Optional(TransactionErrorInformationSchema),
+	installmentInformation: Type.Optional(Type.Object({})),
+	fraudMarkingInformation: Type.Optional(Type.Object({})),
+	merchantInformation: Type.Optional(TransactionMerchantInformationSchema),
+	orderInformation: Type.Optional(TransactionOrderInformationSchema),
+	paymentInformation: Type.Optional(TransactionPaymentInformationSchema),
+	paymentInsightsInformation: Type.Optional(
+		Type.Object({
+			responseInsights: Type.Optional(Type.Object({})),
+			ruleResults: Type.Optional(Type.Object({})),
+		}),
+	),
+	payoutInformation: Type.Optional(
+		Type.Object({
+			pushFunds: Type.Optional(Type.Object({})),
+			pullFunds: Type.Optional(Type.Object({})),
+		}),
+	),
+	payoutOptions: Type.Optional(Type.Object({})),
+	processingInformation: Type.Optional(TransactionProcessingInformationSchema),
+	processorInformation: Type.Optional(TransactionProcessorInformationSchema),
+	pointOfSaleInformation: Type.Optional(
+		TransactionPointOfSaleInformationSchema,
+	),
+	riskInformation: Type.Optional(TransactionRiskInformationSchema),
+	recipientInformation: Type.Optional(Type.Object({})),
+	senderInformation: Type.Optional(
+		Type.Object({
+			paymentInformation: Type.Optional(
+				Type.Object({
+					customer: Type.Optional(Type.Object({})),
+					paymentType: Type.Optional(TransactionPaymentTypeSchema),
+					card: Type.Optional(TransactionCardInfoSchema),
+					invoice: Type.Optional(Type.Object({})),
+					accountFeatures: Type.Optional(Type.Object({})),
+					fluidData: Type.Optional(TransactionFluidDataSchema),
+					issuerInformation: Type.Optional(Type.Object({})),
+					paymentAccountInformation: Type.Optional(Type.Object({})),
+				}),
+			),
+		}),
+	),
+	tokenInformation: Type.Optional(Type.Object({})),
+	_links: Type.Optional(TransactionLinksSchema),
+	recurringPaymentInformation: Type.Optional(Type.Object({})),
+	unscheduledPaymentInformation: Type.Optional(Type.Object({})),
+	status: Type.Optional(Type.String()),
+	healthCareInformation: Type.Optional(Type.Any()),
+	merchantDefinedInformation: Type.Optional(Type.Array(Type.Any())),
+});
+
+export type CybersourceTransactionResponseDTO = Static<
+	typeof CybersourceTransactionResponseSchema
 >;

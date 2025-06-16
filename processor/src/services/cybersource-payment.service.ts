@@ -1,49 +1,54 @@
 import {
-	Cart,
-	CommercetoolsCartService,
-	CommercetoolsPaymentService,
+	type Cart,
+	type CommercetoolsCartService,
+	type CommercetoolsPaymentService,
 	healthCheckCommercetoolsPermissions,
+	Payment,
 	statusHandler,
-	TransactionState,
-	TransactionType,
+	type TransactionState,
+	type TransactionType,
 } from "@commercetools/connect-payments-sdk";
-import {
+import type {
 	CancelPaymentRequest,
 	CapturePaymentRequest,
 	ConfigResponse,
+	ModifyPayment,
 	PaymentProviderModificationResponse,
 	RefundPaymentRequest,
 	StatusResponse,
 } from "./types/operation.type";
 
-import { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
-import { PaymentModificationStatus } from "../dtos/operations/payment-intents.dto";
-import packageJSON from "../../package.json";
+import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
 import {
+	type PaymentIntentResponseSchemaDTO,
+	PaymentModificationStatus,
+} from "../dtos/operations/payment-intents.dto";
+import packageJSON from "../../package.json";
+import type {
 	CaptureContextAmountDetailsSchemaType,
 	CybersourceCaptureContext,
 	CybersourcePaymentResponse,
 	CybersourceTransactionDTO,
+	CybersourceTransactionResponseDTO,
 	ErrorResponseDTO,
 	PaymentResponseDTO,
-	ProcessPaymentRequestDTO,
 } from "../dtos/cybersource/cybersource-payment.dto";
 
 import AbstractPaymentService from "./abstract-payment.service";
 import { getConfig } from "../config/config";
 import { appLogger, paymentSDK } from "../payment-sdk";
-import { randomUUID } from "crypto";
-import {
+import { randomUUID } from "node:crypto";
+import type {
 	TransactionDraftDTO,
 	TransactionResponseDTO,
 } from "../dtos/operations/transaction.dto";
 import { CybersourceClient } from "../config/cybersource.client";
-import { ExtendedPayment } from "../dtos/operations/payment-types.dto";
+import type { ExtendedPayment } from "../dtos/operations/payment-types.dto";
 import {
 	getCartIdFromContext,
 	getPaymentInterfaceFromContext,
 } from "../libs/fastify/context/context";
-import { FastifyReply } from "fastify";
+import type { FastifyReply } from "fastify";
 
 export type CybersourcePaymentServiceOptions = {
 	ctCartService: CommercetoolsCartService;
@@ -67,10 +72,46 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	}
 
 	/**
-	 * Get payment options from Cybersource
+	 * Get transaction details from Cybersource
 	 *
-	 * @returns Promise with payment options data
+	 * @param id - The transaction ID to retrieve
+	 * @returns Promise with the detailed transaction response
 	 */
+	public async getCybersourceTransaction(
+		id: string,
+	): Promise<CybersourceTransactionResponseDTO> {
+		try {
+			if (!id) {
+				throw new Error("Transaction ID is required");
+			}
+
+			const response =
+				await this.cybersourceClient.get<CybersourceTransactionResponseDTO>(
+					`/tss/v2/transactions/${id}`,
+				);
+
+			appLogger.info(
+				{
+					transactionId: id,
+					statusCode: response.statusCode,
+				},
+				"Retrieved transaction details successfully",
+			);
+
+			return response.data;
+		} catch (error: unknown) {
+			appLogger.error(
+				{
+					transactionId: id,
+					error: error instanceof Error ? error.message : "Unknown error",
+				},
+				"Failed to fetch transaction details",
+			);
+
+			throw error;
+		}
+	}
+
 	public async getPaymentOptions(): Promise<PaymentResponseDTO> {
 		try {
 			const response =
@@ -165,14 +206,11 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				captureContextRequest,
 			);
 
-			const commercetoolsPayment = await this.createCommercetoolsPayment();
-
 			appLogger.info(
 				{
 					statusCode: response.statusCode,
 					headers: response.headers,
 					data: response.data,
-					paymentReference: commercetoolsPayment,
 				},
 				"Capture Context Response",
 			);
@@ -275,7 +313,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				description: packageJSON.description,
 				"@commercetools/connect-payments-sdk":
 					packageJSON.dependencies["@commercetools/connect-payments-sdk"],
-				axios: packageJSON.dependencies["axios"],
+				axios: packageJSON.dependencies.axios,
 			}),
 		})();
 
@@ -368,6 +406,22 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				"Payment captured successfully",
 			);
 
+			await this.ctPaymentService.updatePayment({
+				id: payment.id,
+				pspReference: response.data.id,
+				transaction: {
+					type: "Capture",
+					amount: {
+						currencyCode: request.amount.currencyCode,
+						centAmount: request.amount.centAmount,
+					},
+					state: this.convertCybersourceStatusToTransactionState(
+						response.data.processingInformation?.status,
+					),
+					interactionId: response.data.id,
+				},
+			});
+
 			return {
 				outcome: this.convertCybersourceStatusToOutcome(
 					response.data.processingInformation?.status,
@@ -380,6 +434,18 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				"Failed to capture payment",
 			);
 			throw new Error("Unable to capture payment with Cybersource");
+		}
+	}
+
+	public async processPayment() {
+		try {
+			const commercetoolsPayment = await this.createCommercetoolsPayment();
+		} catch (error: unknown) {
+			appLogger.error(
+				{ error: error instanceof Error ? error.message : "Unknown error" },
+				"Failed to process payment",
+			);
+			throw new Error("Unable to process payment with Cybersource");
 		}
 	}
 
@@ -408,6 +474,19 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				},
 				"Payment cancelled successfully",
 			);
+
+			await this.ctPaymentService.updatePayment({
+				id: payment.id,
+				pspReference: response.data.id,
+				transaction: {
+					type: "Void",
+					amount: payment.amountPlanned,
+					state: this.convertCybersourceStatusToTransactionState(
+						response.data.processingInformation?.status,
+					),
+					interactionId: response.data.id,
+				},
+			});
 
 			return {
 				outcome: this.convertCybersourceStatusToOutcome(
@@ -456,6 +535,22 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				"Payment refunded successfully",
 			);
 
+			await this.ctPaymentService.updatePayment({
+				id: payment.id,
+				pspReference: response.data.id,
+				transaction: {
+					type: "Refund",
+					amount: {
+						currencyCode: request.amount.currencyCode,
+						centAmount: request.amount.centAmount,
+					},
+					state: this.convertCybersourceStatusToTransactionState(
+						response.data.processingInformation?.status,
+					),
+					interactionId: response.data.id,
+				},
+			});
+
 			return {
 				outcome: this.convertCybersourceStatusToOutcome(
 					response.data.processingInformation?.status,
@@ -471,7 +566,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		}
 	}
 
-	async createCommercetoolsPayment() {
+	async createCommercetoolsPayment(transientToken?: string): Promise<Payment> {
+		console.log(`Creating Commercetools payment... :: ${transientToken}`);
+
 		try {
 			const cartId = getCartIdFromContext();
 
@@ -500,6 +597,14 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 						id: ctCart.customerId,
 					},
 				}),
+				transactions: [
+					{
+						type: "Authorization",
+						amount: amountPlanned,
+						state: "Initial",
+						interactionId: transientToken,
+					},
+				],
 				...(!ctCart.customerId &&
 					ctCart.anonymousId && {
 						anonymousId: ctCart.anonymousId,
@@ -522,138 +627,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			);
 			throw new Error("Unable to create commercetools payment");
 		}
-	}
-
-	public async actionProcessPayment(payment: ProcessPaymentRequestDTO) {
-		// const transactionDetails = await this.getPaymentInformationFromCybersource(payment.transientToken);
-		const transactionDetails = await this.getPaymentDetailsFromCybersource(
-			payment.transientToken,
-		);
-
-		// console.log('Transaction Details:', transactionDetails);
-		console.log("transactionD Details:", transactionDetails);
-
-		// const cartId = getCartIdFromContext();
-
-		// if (!cartId) {
-		//   const error = new Error('Session not active or missing cart ID');
-		//   error.name = 'ErrorSessionNotActive';
-		//   throw error;
-		// }
-
-		// const ctCart = await this.ctCartService.getCart({
-		//   id: cartId,
-		// });
-
-		// let amountPlanned;
-		// try {
-		//   amountPlanned = await this.ctCartService.getPaymentAmount({
-		//     cart: ctCart,
-		//   });
-		// } catch (error) {
-		//   if (error instanceof Error) {
-		//     if (error.message.includes('cart has already been paid')) {
-		//       error.name = 'ErrorCartAlreadyPaid';
-		//     } else {
-		//       error.name = 'ErrorPaymentAmount';
-		//     }
-		//   }
-		//   throw error;
-		// }
-
-		// try {
-		//   await this.ctCartService.addPayment({
-		//     resource: {
-		//       id: ctCart.id,
-		//       version: ctCart.version,
-		//     },
-		//     paymentId: ctPayment.id,
-		//   });
-		// } catch (error) {
-		//   if (error instanceof Error) {
-		//     error.name = 'ErrorAddPayment';
-		//     appLogger.error({ error: error.message }, 'Failed to add payment to cart');
-		//   }
-		//   throw error;
-		// }
-
-		// const paymentRequest = {
-		//   clientReferenceInformation: {
-		//     code: ctPayment.id,
-		//   },
-		//   processingInformation: {
-		//     capture: true,
-		//   },
-		//   orderInformation: {
-		//     amountDetails: {
-		//       totalAmount: (amountPlanned.centAmount / Math.pow(10, amountPlanned.fractionDigits)).toFixed(
-		//         amountPlanned.fractionDigits,
-		//       ),
-		//       currency: amountPlanned.currencyCode,
-		//     },
-		//     billTo: payment.billTo || {
-		//       firstName: ctCart.shippingAddress?.firstName || 'Not',
-		//       lastName: ctCart.shippingAddress?.lastName || 'Provided',
-		//       address1: ctCart.shippingAddress?.streetName || 'Not Provided',
-		//       locality: ctCart.shippingAddress?.city || 'Not Provided',
-		//       administrativeArea: ctCart.shippingAddress?.state || 'NA',
-		//       postalCode: ctCart.shippingAddress?.postalCode || '00000',
-		//       country: ctCart.shippingAddress?.country || ctCart.country || 'US',
-		//       email: ctCart.customerEmail,
-		//     },
-		//   },
-		// };
-
-		// let response;
-		// try {
-		//   response = await this.cybersourceClient.post<CybersourcePaymentResponse>(
-		//     `/pts/v2/payments/${payment.transientToken}/captures`,
-		//     paymentRequest,
-		//   );
-
-		//   appLogger.info(
-		//     {
-		//       paymentId: response.data.id,
-		//       status: response.data.status,
-		//       reasonCode: response.data.processingInformation?.reasonCode,
-		//     },
-		//     'Payment created successfully',
-		//   );
-		// } catch (error) {
-		//   if (error instanceof Error) {
-		//     error.name = 'ErrorCybersource';
-		//     appLogger.error({ error: error.message }, 'Failed to process payment with Cybersource');
-		//   }
-		//   throw error;
-		// }
-
-		// try {
-		//   await this.ctPaymentService.updatePayment({
-		//     id: ctPayment.id,
-		//     pspReference: response.data.id,
-		//     transaction: {
-		//       type: 'Authorization',
-		//       amount: amountPlanned,
-		//       interactionId: response.data.id,
-		//       state: this.convertCybersourceStatusToTransactionState(response.data.status),
-		//     },
-		//   });
-		// } catch (error) {
-		//   if (error instanceof Error) {
-		//     error.name = 'ErrorUpdatePayment';
-		//     appLogger.error(
-		//       {
-		//         error: error.message,
-		//         paymentId: ctPayment.id,
-		//         transactionId: response.data.id,
-		//       },
-		//       'Failed to update payment with transaction',
-		//     );
-		//   }
-		//   throw error;
-		// }
-
-		return transactionDetails;
 	}
 
 	public async handleTransaction(
@@ -718,19 +691,19 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 					state: "Pending",
 				},
 			};
-		} else {
-			return {
-				transactionStatus: {
-					errors: [
-						{
-							code: "PaymentRejected",
-							message: `Payment '${newlyCreatedPayment.id}' has been rejected.`,
-						},
-					],
-					state: "Failed",
-				},
-			};
 		}
+
+		return {
+			transactionStatus: {
+				errors: [
+					{
+						code: "PaymentRejected",
+						message: `Payment '${newlyCreatedPayment.id}' has been rejected.`,
+					},
+				],
+				state: "Failed",
+			},
+		};
 	}
 
 	/**
@@ -756,19 +729,16 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				"Processing webhook notification",
 			);
 
-			// Extract the payment ID from the merchantReferenceNumber field
 			const paymentId = notification.merchantReferenceNumber as string;
 			if (!paymentId) {
 				throw new Error("Payment ID not found in webhook notification");
 			}
 
-			// Get the payment from commercetools
 			const payment = await this.ctPaymentService.getPayment({ id: paymentId });
 			if (!payment) {
 				throw new Error(`Payment ${paymentId} not found`);
 			}
 
-			// Map Cybersource status to commercetools transaction state
 			const transactionState = this.convertCybersourceStatusToTransactionState(
 				notification.state as string,
 			);
@@ -990,6 +960,56 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		return await this.ctCartService.getCart({
 			id: cartId,
 		});
+	}
+
+	public async modifyPayment(
+		opts: ModifyPayment,
+	): Promise<PaymentIntentResponseSchemaDTO> {
+		const action = opts.data.actions[0];
+
+		appLogger.info(
+			{
+				paymentId: opts.paymentId,
+				action: action.action,
+			},
+			"Processing payment modification request",
+		);
+
+		const payment = await this.ctPaymentService.getPayment({
+			id: opts.paymentId,
+		});
+
+		if (!payment) {
+			throw new Error(`Payment with ID ${opts.paymentId} not found`);
+		}
+
+		let response: PaymentProviderModificationResponse;
+
+		switch (action.action) {
+			case "cancelPayment":
+				response = await this.cancelPayment({
+					payment,
+					merchantReference: action.merchantReference,
+				});
+				break;
+			case "capturePayment":
+				response = await this.capturePayment({
+					amount: action.amount,
+					payment,
+					merchantReference: action.merchantReference,
+				});
+				break;
+			case "refundPayment":
+				response = await this.refundPayment({
+					amount: action.amount,
+					payment,
+					merchantReference: action.merchantReference,
+				});
+		}
+
+		return {
+			outcome: response.outcome,
+		};
 	}
 
 	private async getPaymentDetailsFromCybersource(

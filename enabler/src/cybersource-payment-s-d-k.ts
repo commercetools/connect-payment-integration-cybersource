@@ -535,7 +535,7 @@ export class CybersourcePaymentSDK {
 			throw new Error("Currency, country, and amount are required");
 		}
 
-		if (parseFloat(paymentDetails.totalAmount) <= 0) {
+		if (Number.parseFloat(paymentDetails.totalAmount) <= 0) {
 			throw new Error("Amount must be greater than 0");
 		}
 
@@ -602,24 +602,27 @@ export class CybersourcePaymentSDK {
 					throw new Error("Invalid payment response");
 				}
 
-				const details: CybersourcePayment = {
-					processorUrl,
-					sessionId,
-					captureContentToken,
+				console.log("Payment transient token:", transientToken);
+				console.log("Capture content token:", captureContentToken);
+
+				const paymentDetails: CybersourcePayment = {
+					processorUrl: this.processorUrl,
+					sessionId: this.sessionId || "",
 					transientToken,
+					captureContentToken,
 				};
 
-				this.actionProcessPayment(details)
-					.then((paymentResponse) => {
-						console.log("Payment processed successfully:", paymentResponse);
-					})
-					.catch((error) => {
-						console.error("Error processing payment:", error);
-						console.error("Payment processing failed:", error);
-					});
+				const paymentResult = await this.actionProcessPayment(paymentDetails);
+				console.log("Payment processed successfully:", paymentResult);
+
+				if (!paymentResult || !paymentResult.paymentReference) {
+					throw new Error("Invalid payment result");
+				}
+				console.log("Payment reference:", paymentResult.paymentReference);
+
 				onComplete({
 					isSuccess: true,
-					paymentReference: captureContentToken,
+					paymentReference: paymentResult.paymentReference,
 				});
 			} catch (error) {
 				console.error("Payment error:", error);
@@ -647,7 +650,7 @@ export class CybersourcePaymentSDK {
 				paymentDetails;
 			const headers = this.getHeaders(sessionId);
 
-			const response = await fetch(`${processorUrl}/payments/process`, {
+			const response = await fetch(`${processorUrl}/process`, {
 				method: "POST",
 				headers,
 				body: JSON.stringify({

@@ -3,25 +3,25 @@ import CybersourcePaymentService from "../services/cybersource-payment.service";
 
 import {
 	CaptureContextAmountDetailsSchema,
-	CaptureContextAmountDetailsSchemaType,
-	ErrorResponseDTO,
+	type CaptureContextAmountDetailsSchemaType,
+	type ErrorResponseDTO,
 	ErrorResponseSchema,
-	PaymentResponseDTO,
+	type PaymentResponseDTO,
 	PaymentResponseSchema,
-	ProcessPaymentRequestDTO,
 	ProcessPaymentRequestSchema,
+	ProcessPaymentResponseSchema,
 } from "../dtos/cybersource/cybersource-payment.dto";
 import { appLogger } from "../payment-sdk";
-import {
+import type {
 	SessionHeaderAuthenticationHook,
 	SessionQueryParamAuthenticationHook,
 } from "@commercetools/connect-payments-sdk";
 import { Type } from "@sinclair/typebox";
 import {
 	PaymentIntentRequestSchema,
-	PaymentIntentRequestSchemaDTO,
+	type PaymentIntentRequestSchemaDTO,
 	PaymentIntentResponseSchema,
-	PaymentIntentResponseSchemaDTO,
+	type PaymentIntentResponseSchemaDTO,
 } from "../dtos/operations/payment-intents.dto";
 
 type PaymentRoutesOptions = {
@@ -136,18 +136,6 @@ export async function cybersourcePaymentRoutes(
 						bodyPreview: JSON.stringify(request.body).substring(0, 200) + "...",
 					},
 					"Webhook notification received",
-				);
-
-				const result = await opts.paymentService.processWebhookNotification(
-					request.body,
-				);
-
-				appLogger.info(
-					{
-						paymentId: result.paymentId,
-						status: result.status,
-					},
-					"Webhook processed successfully",
 				);
 
 				return reply.status(200).send({ received: true });
@@ -290,13 +278,7 @@ export async function cybersourcePaymentRoutes(
 	}>(
 		"/payment-intents/:id",
 		{
-			preHandler: [
-				opts.oauth2AuthHook.authenticate(),
-				opts.authorizationHook.authorize(
-					"manage_project",
-					"manage_checkout_payment_intents",
-				),
-			],
+			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 			schema: {
 				params: {
 					$id: "paramsSchema",
@@ -320,65 +302,6 @@ export async function cybersourcePaymentRoutes(
 			});
 
 			return reply.status(200).send(resp);
-		},
-	);
-
-	fastify.post<{
-		Body: ProcessPaymentRequestDTO;
-		Reply:
-			| { paymentReference: string; transactionId: string; status: string }
-			| ErrorResponseDTO;
-	}>(
-		"/payments/process",
-		{
-			schema: {
-				body: ProcessPaymentRequestSchema,
-				response: {
-					200: Type.Object({
-						paymentReference: Type.String(),
-						transactionId: Type.String(),
-						status: Type.String(),
-					}),
-					400: Type.Object({
-						error: Type.String(),
-						message: Type.String(),
-						errors: Type.Optional(
-							Type.Array(
-								Type.Object({
-									code: Type.String(),
-									message: Type.String(),
-									field: Type.Optional(Type.String()),
-								}),
-							),
-						),
-					}),
-					401: Type.Object({
-						error: Type.String(),
-						message: Type.String(),
-					}),
-					404: Type.Object({
-						error: Type.String(),
-						message: Type.String(),
-					}),
-					500: ErrorResponseSchema,
-				},
-			},
-			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
-		},
-		async (request, reply) => {
-			try {
-				const payment = await opts.paymentService.actionProcessPayment(
-					request.body,
-				);
-
-				return reply.status(200).send({
-					paymentReference: payment.paymentInformation.paymentType.name,
-					transactionId: payment.id,
-					status: payment.status,
-				});
-			} catch (error) {
-				return opts.paymentService.handleCybersourceError(error, reply);
-			}
 		},
 	);
 
@@ -435,6 +358,61 @@ export async function cybersourcePaymentRoutes(
 				return reply.status(500).send({
 					error: "Internal Server Error",
 					message: "Failed to get capture context",
+				});
+			}
+		},
+	);
+
+	fastify.post<{
+		Body: typeof ProcessPaymentRequestSchema;
+		Reply: { payment: any } | ErrorResponseDTO;
+	}>(
+		"/process",
+		{
+			schema: {
+				body: ProcessPaymentRequestSchema,
+				response: {
+					200: ProcessPaymentResponseSchema,
+					400: ErrorResponseSchema,
+					500: ErrorResponseSchema,
+				},
+			},
+			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
+		},
+		async (request, reply) => {
+			try {
+				appLogger.info(
+					{
+						transientToken: "***",
+						captureContentToken: "***",
+					},
+					"Processing payment request",
+				);
+
+				const payment = await opts.paymentService.createCommercetoolsPayment(
+					request.body.transientToken,
+				);
+
+				return reply.status(200).send({ payment });
+			} catch (error) {
+				appLogger.error(
+					{ error: error instanceof Error ? error.message : "Unknown error" },
+					"Error processing payment",
+				);
+
+				if (
+					error instanceof Error &&
+					error.message.includes("validation failed")
+				) {
+					return reply.status(400).send({
+						error: "Bad Request",
+						message: error.message,
+					});
+				}
+
+				return reply.status(500).send({
+					error: "Internal Server Error",
+					message: "Failed to process payment",
 				});
 			}
 		},
