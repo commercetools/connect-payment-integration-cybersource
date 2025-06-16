@@ -4,6 +4,7 @@ import CybersourcePaymentService from "../services/cybersource-payment.service";
 import {
 	CaptureContextAmountDetailsSchema,
 	type CaptureContextAmountDetailsSchemaType,
+	CybersourceTransactionResponseDTO,
 	type ErrorResponseDTO,
 	ErrorResponseSchema,
 	type PaymentResponseDTO,
@@ -23,7 +24,8 @@ import {
 	PaymentIntentResponseSchema,
 	type PaymentIntentResponseSchemaDTO,
 } from "../dtos/operations/payment-intents.dto";
-import { ModifyPayment } from "../services/types/operation.type";
+import type { ModifyPayment } from "../services/types/operation.type";
+import { CybersourceTransactionResponseSchema } from "../dtos/cybersource/cybersource-payment.dto";
 
 type PaymentRoutesOptions = {
 	paymentService: CybersourcePaymentService;
@@ -134,7 +136,7 @@ export async function cybersourcePaymentRoutes(
 					{
 						route: "/webhooks/cybersource",
 						headers: request.headers,
-						bodyPreview: JSON.stringify(request.body).substring(0, 200) + "...",
+						bodyPreview: `${JSON.stringify(request.body).substring(0, 200)}...`,
 					},
 					"Webhook notification received",
 				);
@@ -417,6 +419,49 @@ export async function cybersourcePaymentRoutes(
 				return reply.status(500).send({
 					error: "Internal Server Error",
 					message: "Failed to process payment",
+				});
+			}
+		},
+	);
+
+	fastify.get<{
+		Params: { id: string };
+		Reply: CybersourceTransactionResponseDTO | ErrorResponseDTO;
+	}>(
+		"/transactions/:id",
+		{
+			schema: {
+				params: Type.Object({
+					id: Type.String(),
+				}),
+				response: {
+					200: CybersourceTransactionResponseSchema,
+					404: ErrorResponseSchema,
+					500: ErrorResponseSchema,
+				},
+			},
+			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
+		},
+		async (request, reply) => {
+			try {
+				const { id } = request.params;
+				const transaction =
+					await opts.paymentService.getCybersourceTransaction(id);
+				if (!transaction) {
+					return reply.status(404).send({
+						error: "Not Found",
+						message: `Transaction with ID ${id} not found.`,
+					});
+				}
+				return reply.status(200).send(transaction);
+			} catch (error) {
+				appLogger.error(
+					{ error: error instanceof Error ? error.message : "Unknown error" },
+					"Failed to fetch transaction",
+				);
+				return reply.status(500).send({
+					error: "Internal Server Error",
+					message: "Failed to fetch transaction",
 				});
 			}
 		},

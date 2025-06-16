@@ -83,13 +83,23 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		id: string,
 	): Promise<CybersourceTransactionResponseDTO> {
 		try {
+			console.log("Fetching transaction details for ID:", id);
 			if (!id) {
 				throw new Error("Transaction ID is required");
 			}
 
+			const path = `/tss/v2/transactions/${id}`;
+
+			console.log("Constructed path:", path);
+
+			appLogger.info(
+				{ transactionId: id, path },
+				"Fetching transaction details from Cybersource",
+			);
+
 			const response =
 				await this.cybersourceClient.get<CybersourceTransactionResponseDTO>(
-					`/tss/v2/transactions/${id}`,
+					path,
 				);
 
 			appLogger.info(
