@@ -23,6 +23,7 @@ import {
 	PaymentIntentResponseSchema,
 	type PaymentIntentResponseSchemaDTO,
 } from "../dtos/operations/payment-intents.dto";
+import { ModifyPayment } from "../services/types/operation.type";
 
 type PaymentRoutesOptions = {
 	paymentService: CybersourcePaymentService;
@@ -296,10 +297,13 @@ export async function cybersourcePaymentRoutes(
 		},
 		async (request, reply) => {
 			const { id } = request.params;
-			const resp = await opts.paymentService.modifyPayment({
+
+			const options: ModifyPayment = {
 				paymentId: id,
 				data: request.body,
-			});
+			};
+
+			const resp = await opts.paymentService.modifyPayment(options);
 
 			return reply.status(200).send(resp);
 		},

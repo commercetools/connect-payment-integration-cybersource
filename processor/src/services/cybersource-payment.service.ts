@@ -50,6 +50,7 @@ import {
 	getPaymentInterfaceFromContext,
 } from "../libs/fastify/context/context";
 import type { FastifyReply } from "fastify";
+import { app } from "../server/app";
 
 export type CybersourcePaymentServiceOptions = {
 	ctCartService: CommercetoolsCartService;
@@ -359,42 +360,47 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	): Promise<PaymentProviderModificationResponse> {
 		try {
 			const payment = request.payment as ExtendedPayment;
+
 			const captureRequest = {
 				clientReferenceInformation: {
 					code: payment.id,
-				},
-				paymentInformation: {
-					card: {
-						number: payment.paymentMethodInfo?.card?.number || "",
-						expirationMonth:
-							payment.paymentMethodInfo?.card?.expirationMonth || "",
-						expirationYear:
-							payment.paymentMethodInfo?.card?.expirationYear || "",
-					},
 				},
 				orderInformation: {
 					amountDetails: {
 						totalAmount: (request.amount.centAmount / 100).toFixed(2),
 						currency: request.amount.currencyCode,
 					},
-					billTo: {
-						firstName: payment.customFields?.fields?.firstName || "",
-						lastName: payment.customFields?.fields?.lastName || "",
-						address1: payment.customFields?.fields?.address1 || "",
-						locality: payment.customFields?.fields?.locality || "",
-						administrativeArea:
-							payment.customFields?.fields?.administrativeArea || "",
-						postalCode: payment.customFields?.fields?.postalCode || "",
-						country: payment.customFields?.fields?.country || "",
-						email: payment.customFields?.fields?.email || "",
-						phoneNumber: payment.customFields?.fields?.phoneNumber || "",
+				},
+				processingInformation: {
+					captureOptions: {
+						captureSequenceNumber: 1,
+						totalCaptureCount: 1,
 					},
 				},
 			};
 
+			appLogger.info(
+				{
+					paymentId: payment.id,
+					captureRequest,
+					interfaceId: request.merchantReference,
+				},
+				"Capturing payment",
+			);
+
+			const url = `/pts/v2/payments/${request.merchantReference}/captures`;
+
+			appLogger.info(
+				{
+					url,
+					captureRequest,
+				},
+				"Sending capture request to Cybersource",
+			);
+
 			const response =
 				await this.cybersourceClient.post<CybersourcePaymentResponse>(
-					`/pts/v2/payments/${request.payment.interfaceId}/captures`,
+					url,
 					captureRequest,
 				);
 
@@ -984,6 +990,13 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			id: opts.paymentId,
 		});
 
+		appLogger.info(
+			{
+				payment,
+			},
+			"Retrieved payment details for modification",
+		);
+
 		if (!payment) {
 			throw new Error(`Payment with ID ${opts.paymentId} not found`);
 		}
@@ -994,7 +1007,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			case "cancelPayment":
 				response = await this.cancelPayment({
 					payment,
-					merchantReference: action.merchantReference,
+					merchantReference: action.merchantReference || payment.interfaceId,
 				});
 				break;
 			case "capturePayment":
