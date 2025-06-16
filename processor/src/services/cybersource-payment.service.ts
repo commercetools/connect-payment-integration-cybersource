@@ -90,8 +90,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const path = `/tss/v2/transactions/${id}`;
 
-			console.log("Constructed path:", path);
-
 			appLogger.info(
 				{ transactionId: id, path },
 				"Fetching transaction details from Cybersource",

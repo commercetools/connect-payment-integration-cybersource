@@ -4,7 +4,7 @@ import CybersourcePaymentService from "../services/cybersource-payment.service";
 import {
 	CaptureContextAmountDetailsSchema,
 	type CaptureContextAmountDetailsSchemaType,
-	CybersourceTransactionResponseDTO,
+	type CybersourceTransactionResponseDTO,
 	type ErrorResponseDTO,
 	ErrorResponseSchema,
 	type PaymentResponseDTO,
@@ -14,6 +14,7 @@ import {
 } from "../dtos/cybersource/cybersource-payment.dto";
 import { appLogger } from "../payment-sdk";
 import type {
+	Payment,
 	SessionHeaderAuthenticationHook,
 	SessionQueryParamAuthenticationHook,
 } from "@commercetools/connect-payments-sdk";
@@ -371,7 +372,7 @@ export async function cybersourcePaymentRoutes(
 
 	fastify.post<{
 		Body: typeof ProcessPaymentRequestSchema;
-		Reply: { payment: any } | ErrorResponseDTO;
+		Reply: { payment: Payment } | ErrorResponseDTO;
 	}>(
 		"/process",
 		{
