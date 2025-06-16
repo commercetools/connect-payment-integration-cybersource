@@ -238,6 +238,21 @@ export type CaptureContextRequestDTO = Static<
 
 export type CybersourceCaptureContext = CaptureContextRequestDTO;
 
+export const CybersourcePaymentStatusSchema = Type.Union([
+	Type.Literal("AUTHORIZED"),
+	Type.Literal("PARTIAL_AUTHORIZED"),
+	Type.Literal("AUTHORIZED_PENDING_REVIEW"),
+	Type.Literal("DECLINED"),
+	Type.Literal("AUTHORIZED_RISK_DECLINED"),
+	Type.Literal("PENDING_AUTHENTICATION"),
+	Type.Literal("INVALID_REQUEST"),
+	Type.Literal("SERVER_ERROR"),
+]);
+
+export type CybersourcePaymentStatus = Static<
+	typeof CybersourcePaymentStatusSchema
+>;
+
 export type CybersourcePaymentRequest = {
 	clientReferenceInformation: {
 		code: string;
@@ -279,12 +294,12 @@ export type CybersourcePaymentResponse = {
 };
 
 export const CybersourceTransactionSchema = Type.Object({
-	id: Type.Optional(Type.String()),
+	id: Type.String(),
 	rootId: Type.Optional(Type.String()),
 	reconciliationId: Type.Optional(Type.String()),
 	merchantId: Type.Optional(Type.String()),
 	submitTimeUTC: Type.Optional(Type.String()),
-	status: Type.Optional(Type.String()),
+	status: Type.Optional(CybersourcePaymentStatusSchema),
 	applicationInformation: Type.Optional(Type.Any()),
 	buyerInformation: Type.Optional(Type.Any()),
 	clientReferenceInformation: Type.Optional(Type.Any()),

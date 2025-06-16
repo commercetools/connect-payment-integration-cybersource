@@ -28,6 +28,7 @@ import type {
 	CaptureContextAmountDetailsSchemaType,
 	CybersourceCaptureContext,
 	CybersourcePaymentResponse,
+	CybersourcePaymentStatus,
 	CybersourceTransactionDTO,
 	CybersourceTransactionResponseDTO,
 	ErrorResponseDTO,
@@ -437,18 +438,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		}
 	}
 
-	public async processPayment() {
-		try {
-			const commercetoolsPayment = await this.createCommercetoolsPayment();
-		} catch (error: unknown) {
-			appLogger.error(
-				{ error: error instanceof Error ? error.message : "Unknown error" },
-				"Failed to process payment",
-			);
-			throw new Error("Unable to process payment with Cybersource");
-		}
-	}
-
 	public async cancelPayment(
 		request: CancelPaymentRequest,
 	): Promise<PaymentProviderModificationResponse> {
@@ -566,10 +555,23 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		}
 	}
 
-	async createCommercetoolsPayment(transientToken?: string): Promise<Payment> {
-		console.log(`Creating Commercetools payment... :: ${transientToken}`);
+	verifyCybersourceToken(transientToken: string): CybersourceTransactionDTO {
+		if (!transientToken) {
+			const error = new Error("Transient token is required");
+			error.name = "ErrorInvalidTransientToken";
+			throw error;
+		}
 
+		const [, payloadBase64] = transientToken.split(".");
+		const payload = JSON.parse(atob(payloadBase64));
+
+		return payload;
+	}
+
+	async createCommercetoolsPayment(transientToken: string): Promise<Payment> {
 		try {
+			const cybersourceTransaction =
+				this.verifyCybersourceToken(transientToken);
 			const cartId = getCartIdFromContext();
 
 			if (!cartId) {
@@ -581,6 +583,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			const ctCart = await this.ctCartService.getCart({
 				id: cartId,
 			});
+
+			const state = this.convertCybersourceStatusToTransactionState(
+				cybersourceTransaction.status,
+			);
 
 			const amountPlanned = await this.ctCartService.getPaymentAmount({
 				cart: ctCart,
@@ -601,8 +607,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 					{
 						type: "Authorization",
 						amount: amountPlanned,
-						state: "Initial",
-						interactionId: transientToken,
+						state: state,
+						interactionId: cybersourceTransaction.id,
 					},
 				],
 				...(!ctCart.customerId &&
@@ -740,10 +746,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			}
 
 			const transactionState = this.convertCybersourceStatusToTransactionState(
-				notification.state as string,
+				notification.status as CybersourcePaymentStatus,
 			);
 
-			// Add the transaction to the payment
 			await this.ctPaymentService.updatePayment({
 				id: paymentId,
 				transaction: {
@@ -1041,24 +1046,20 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		}
 	}
 
-	/**
-	 * Convert Cybersource status to CT transaction state
-	 */
 	private convertCybersourceStatusToTransactionState(
-		status?: string,
-	): "Initial" | "Pending" | "Success" | "Failure" {
-		switch (status?.toLowerCase()) {
-			case "authorized":
-			case "authorized_pending_review":
-			case "authorized_risk_declined":
-				return "Success";
-			case "declined":
-			case "invalid_request":
-				return "Failure";
-			case "pending_authentication":
-			case "pending_review":
-			case "authorized_pending_settlement":
+		status?: CybersourcePaymentStatus,
+	): TransactionState {
+		switch (status?.toUpperCase()) {
+			case "AUTHORIZED":
+			case "PARTIAL_AUTHORIZED":
+			case "AUTHORIZED_PENDING_REVIEW":
+			case "PENDING_AUTHENTICATION":
 				return "Pending";
+			case "DECLINED":
+			case "AUTHORIZED_RISK_DECLINED":
+			case "INVALID_REQUEST":
+			case "SERVER_ERROR":
+				return "Failure";
 			default:
 				return "Initial";
 		}

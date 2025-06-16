@@ -83,7 +83,7 @@ export class CybersourcePaymentSDK {
 		try {
 			const headers = this.getHeaders(sessionId);
 			if (authToken) {
-				headers["Authorization"] = `Bearer ${authToken}`;
+				headers.Authorization = `Bearer ${authToken}`;
 			}
 
 			const response = await fetch(
@@ -142,7 +142,7 @@ export class CybersourcePaymentSDK {
 
 			const headers = this.getHeaders(sessionId);
 			if (authToken) {
-				headers["Authorization"] = `Bearer ${authToken}`;
+				headers.Authorization = `Bearer ${authToken}`;
 			}
 
 			const response = await fetch(`${processorUrl}/operations/sessions`, {
