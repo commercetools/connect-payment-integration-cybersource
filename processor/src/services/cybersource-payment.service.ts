@@ -44,13 +44,12 @@ import type {
 	TransactionResponseDTO,
 } from "../dtos/operations/transaction.dto";
 import { CybersourceClient } from "../config/cybersource.client";
-import type { ExtendedPayment } from "../dtos/operations/payment-types.dto";
+
 import {
 	getCartIdFromContext,
 	getPaymentInterfaceFromContext,
 } from "../libs/fastify/context/context";
 import type { FastifyReply } from "fastify";
-import { app } from "../server/app";
 
 export type CybersourcePaymentServiceOptions = {
 	ctCartService: CommercetoolsCartService;
@@ -367,7 +366,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		request: CapturePaymentRequest,
 	): Promise<PaymentProviderModificationResponse> {
 		try {
-			const payment = request.payment as ExtendedPayment;
+			const payment = request.payment;
 
 			const captureRequest = {
 				clientReferenceInformation: {
@@ -456,7 +455,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		request: CancelPaymentRequest,
 	): Promise<PaymentProviderModificationResponse> {
 		try {
-			const payment = request.payment as ExtendedPayment;
+			const payment = request.payment;
 			const voidRequest = {
 				clientReferenceInformation: {
 					code: payment.id,
@@ -510,7 +509,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		request: RefundPaymentRequest,
 	): Promise<PaymentProviderModificationResponse> {
 		try {
-			const payment = request.payment as ExtendedPayment;
+			const payment = request.payment;
 			const refundRequest = {
 				clientReferenceInformation: {
 					code: payment.id,
