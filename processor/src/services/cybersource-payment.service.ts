@@ -464,14 +464,30 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			const payment = request.payment;
 			const voidRequest = {
 				clientReferenceInformation: {
-					code: payment.id,
+					code: "test_void",
+				},
+				orderInformation: {
+					amountDetails: {
+						totalAmount: (payment.amountPlanned.centAmount / 100).toFixed(2),
+						currency: payment.amountPlanned.currencyCode,
+					},
 				},
 			};
 
+
+			const url = `/pts/v2/payments/${payment.interfaceId}/voids`;
+
+			appLogger.info(
+				{
+					url,
+					voidRequest,
+				},
+				"Sending void request to Cybersource",
+			);
+
 			const response =
 				await this.cybersourceClient.post<CybersourcePaymentResponse>(
-					`/pts/v2/payments/${payment.interfaceId}/voids`,
-					voidRequest,
+					url
 				);
 
 			appLogger.info(
@@ -483,22 +499,26 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				"Payment cancelled successfully",
 			);
 
+			const paymentStatus = this.convertReversalStatusToTransactionState(
+				response.data.status,
+				response.data.processingInformation?.reasonCode,
+			);
+
 			await this.ctPaymentService.updatePayment({
 				id: payment.id,
 				pspReference: response.data.id,
 				transaction: {
 					type: "Void",
 					amount: payment.amountPlanned,
-					state: this.convertCybersourceStatusToTransactionState(
-						response.data.processingInformation?.status,
-					),
+					state: paymentStatus,
 					interactionId: response.data.id,
 				},
 			});
 
 			return {
 				outcome: this.convertCybersourceStatusToOutcome(
-					response.data.processingInformation?.status,
+					response.data.status,
+					response.data.processingInformation?.reasonCode,
 				),
 				pspReference: response.data.id,
 			};
@@ -528,9 +548,19 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				},
 			};
 
+			const url = `/pts/v2/payments/${payment.interfaceId}/refunds`;
+
+			appLogger.info(
+				{
+					url,
+					refundRequest,
+				},
+				"Sending refund request to Cybersource",
+			);
+
 			const response =
 				await this.cybersourceClient.post<CybersourcePaymentResponse>(
-					`/pts/v2/payments/${payment.interfaceId}/refunds`,
+					url,
 					refundRequest,
 				);
 
@@ -543,6 +573,11 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				"Payment refunded successfully",
 			);
 
+			const paymentStatus = this.convertRefundStatusToTransactionState(
+				response.data.status,
+				response.data.processingInformation?.reasonCode,
+			);
+
 			await this.ctPaymentService.updatePayment({
 				id: payment.id,
 				pspReference: response.data.id,
@@ -552,16 +587,15 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 						currencyCode: request.amount.currencyCode,
 						centAmount: request.amount.centAmount,
 					},
-					state: this.convertCybersourceStatusToTransactionState(
-						response.data.processingInformation?.status,
-					),
+					state: paymentStatus,
 					interactionId: response.data.id,
 				},
 			});
 
 			return {
 				outcome: this.convertCybersourceStatusToOutcome(
-					response.data.processingInformation?.status,
+					response.data.status,
+					response.data.processingInformation?.reasonCode,
 				),
 				pspReference: response.data.id,
 			};
