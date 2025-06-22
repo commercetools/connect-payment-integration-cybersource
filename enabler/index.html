@@ -171,19 +171,59 @@
                                                 </select>
                                             </div>
                                         </div>
+
+                                        <h4 class="text-lg font-semibold text-gray-800 pt-4">Payment Details</h4>
+                                        <div>
+                                            <label for="cardholderName" class="block text-sm font-medium text-gray-700">Cardholder Name</label>
+                                            <input id="cardholderName" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" name="cardholderName" placeholder="Name on the card">
+                                        </div>
+                                        <div>
+                                            <label id="cardNumber-label" class="block text-sm font-medium text-gray-700">Card Number</label>
+                                            <div id="number-container" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10 p-2 border"></div>
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label for="expMonth" class="block text-sm font-medium text-gray-700">Expiry month</label>
+                                                <select id="expMonth" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                    <option>01</option>
+                                                    <option>02</option>
+                                                    <option>03</option>
+                                                    <option>04</option>
+                                                    <option>05</option>
+                                                    <option>06</option>
+                                                    <option>07</option>
+                                                    <option>08</option>
+                                                    <option>09</option>
+                                                    <option>10</option>
+                                                    <option>11</option>
+                                                    <option>12</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label for="expYear" class="block text-sm font-medium text-gray-700">Expiry year</label>
+                                                <select id="expYear" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                    <option>2025</option>
+                                                    <option>2026</option>
+                                                    <option>2027</option>
+                                                    <option>2028</option>
+                                                    <option>2029</option>
+                                                    <option>2030</option>
+                                                    <option>2031</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label for="securityCode-container" class="block text-sm font-medium text-gray-700">Security Code</label>
+                                            <div id="securityCode-container" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10 p-2 border"></div>
+                                        </div>
+                                        <input type="hidden" id="flexresponse" name="flexresponse">
                                     </form>
                                 </div>
-                                
-                                <div id="buttonPaymentListContainer"></div>
-                                <form id="authForm">
-                                    <input id="transientToken" name="transientToken" type="hidden">
-                                    <input id="captureContext" name="captureContext" type="hidden">
-                                    <div class="mt-4">
-                                        <button type="button" id="completePaymentBtn" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out">
-                                            Complete Payment
-                                        </button>
-                                    </div>
-                                </form>
+                            </div>
+                            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
+                                <button id="pay-button" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                                    Pay Now
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -570,6 +610,18 @@
                 const cartId = cartData.id;
                 const sessionId = await getSessionId(cartId);
 
+                const { captureContext, clientLibrary, clientLibraryIntegrity } = await sdk.getCaptureContext({
+                    processorUrl: __VITE_PROCESSOR_URL__,
+                    sessionId: sessionId,
+                    totalAmount: amount.toString(),
+                    currency: currency,
+                    country: country,
+                });
+
+                await loadFlexSdk(clientLibrary, clientLibraryIntegrity, () => {
+                    setupMicroform(captureContext);
+                });
+
                 sdk.showStep('step-payment');
                 
                 if (country) {
@@ -578,57 +630,6 @@
                         countrySelect.value = country;
                     }
                 }
-                
-                document.getElementById("completePaymentBtn").addEventListener("click", async () => {
-                    try {
-                        const billingForm = document.getElementById("billingForm");
-                        const formData = new FormData(billingForm);
-                        
-                        const billTo = {
-                            firstName: formData.get("firstName") || "",
-                            lastName: formData.get("lastName") || "",
-                            address1: formData.get("address1") || "",
-                            address2: formData.get("address2") || "",
-                            address3: formData.get("address3") || "",
-                            locality: formData.get("locality") || "",
-                            administrativeArea: formData.get("administrativeArea") || "",
-                            postalCode: formData.get("postalCode") || "",
-                            country: formData.get("country") || country || "",
-                            phoneNumber: formData.get("phoneNumber") || "",
-                            email: formData.get("email") || ""
-                        };
-                        
-                        console.log("Billing information:", billTo);
-                        
-                        const paymentData = {
-                            totalAmount: amount.toFixed(2),
-                            currency: currency,
-                            country: country,
-                            billTo: billTo
-                        };
-                        
-                        console.log("Initializing payment with data:", paymentData);
-
-                        await sdk.initializePayment(
-                            __VITE_PROCESSOR_URL__,
-                            sessionId,
-                            paymentData,
-                            ({isSuccess, paymentReference}) => {
-                                console.log("onComplete", {isSuccess, paymentReference});
-                                if (isSuccess) {
-                                    showSuccess("Payment processed successfully!");
-                                }
-                            },
-                            (err) => {
-                                console.error("onError", err);
-                                showError(err.message);
-                            }
-                        );
-                    } catch (error) {
-                        console.error("Error completing payment:", error);
-                        showError(error.message);
-                    }
-                });
                 
             } catch (error) {
                 console.error("Error starting payment:", error);
@@ -643,6 +644,79 @@
             document.getElementById("currency-code").textContent = currency || 'USD';
         });
     });
+
+    function loadFlexSdk(clientLibrary, integrity, callback) {
+        const script = document.createElement('script');
+        script.src = clientLibrary;
+        if (integrity) {
+            script.integrity = integrity;
+            script.crossOrigin = 'anonymous';
+        }
+        script.onload = callback;
+        script.onerror = () => console.error('Failed to load the Flex Microform SDK.');
+        document.head.appendChild(script);
+    }
+
+    // Microform integration for payment step
+    let microformInstance;
+    function setupMicroform(captureContext) {
+        if (!window.Flex) {
+            document.getElementById("errors-output").textContent = "Microform SDK not loaded.";
+            return;
+        }
+
+        const myStyles = {  
+            'input': {
+                'font-size': '1rem',
+                'line-height': '1.5',
+                'color': '#495057',
+                'font-family': 'sans-serif'
+            },  
+            ':focus': { 'color': 'blue' },  
+            ':disabled': { 'cursor': 'not-allowed' },  
+            'valid': { 'color': '#28a745' },  
+            'invalid': { 'color': '#dc3545' }
+        };
+
+        const flex = new Flex(captureContext);
+        microformInstance = flex.microform({ styles: myStyles });
+
+        const numberField = microformInstance.createField('number', { placeholder: 'Enter card number' });
+        numberField.load('#number-container');
+
+        const securityCodeField = microformInstance.createField('securityCode', { placeholder: '•••' });
+        securityCodeField.load('#securityCode-container');
+
+        setupPayButton();
+    }
+
+    function setupPayButton() {
+        const payButton = document.getElementById("pay-button");
+        if(payButton.dataset.listener) return;
+        payButton.dataset.listener = true;
+
+        payButton.addEventListener("click", function(e) {
+            e.preventDefault();
+
+            const options = {    
+                expirationMonth: document.querySelector('#expMonth').value,  
+                expirationYear: document.querySelector('#expYear').value 
+            };  
+
+            microformInstance.createToken(options, function(err, token) {
+                if (err) {
+                    document.getElementById("errors-output").textContent = err.message;
+                    return;
+                }
+                document.getElementById("flexresponse").value = JSON.stringify(token);
+                // At this point, you would typically submit the form to your server.
+                // For this example, we'll just log it.
+                console.log('Token:', token);
+                showSuccess('Payment token created successfully! Check the console.');
+                // document.getElementById("billingForm").submit();
+            });
+        });
+    }
 </script>
 </body>
 </html>
