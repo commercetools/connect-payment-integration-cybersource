@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="en">
+
 <head>
-    <meta charset="UTF-8"/>
-    <link href="/vite.svg" rel="icon" type="image/svg+xml"/>
-    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <meta charset="UTF-8" />
+    <link href="/vite.svg" rel="icon" type="image/svg+xml" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>Cybersource Payment Integration</title>
     <link href="/index.css" rel="stylesheet">
     <script>
@@ -19,7 +20,7 @@
     <script>
         // Fallback getSessionId function if not defined in session.js
         if (typeof getSessionId !== 'function') {
-            window.getSessionId = async function(cartId) {
+            window.getSessionId = async function (cartId) {
                 console.log("Getting session ID for cart:", cartId);
                 return `session-${cartId}-${Date.now()}`;
             };
@@ -35,688 +36,681 @@
         }
     </style>
 </head>
+
 <body class="bg-gray-50 min-h-screen">
-<main role="main">
-    <section class="bg-gradient-to-r from-indigo-600 to-indigo-700 shadow-lg">
-        <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-            <div class="text-center">
-                <h1 class="text-4xl font-bold text-white">Cybersource Payment Integration</h1>
-            </div>
-        </div>
-    </section>
-
-    <div class="text-red-600 mb-4 mt-4 text-center font-medium" id="errors-output" role="alert"></div>
-    <div class="text-green-600 mb-4 mt-4 text-center font-medium" id="success-output" role="alert"></div>
-
-    <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-        <div class="flex flex-col md:flex-row gap-6">
-            <div class="md:w-3/5">
-                <h2 class="text-2xl font-bold text-gray-900 mb-4">Available Products</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6" id="products-grid">
+    <main role="main">
+        <section class="bg-gradient-to-r from-indigo-600 to-indigo-700 shadow-lg">
+            <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
+                <div class="text-center">
+                    <h1 class="text-4xl font-bold text-white">Cybersource Payment Integration</h1>
                 </div>
             </div>
+        </section>
 
-            <div class="md:w-2/5">
-                <div class="step-container active" id="step-cart">
-                    <div>
-                        <h2 class="text-2xl font-bold text-gray-900 mb-4">Your Shopping Cart</h2>
-                        <div class="bg-white shadow-xl rounded-lg overflow-hidden">
-                            <div class="px-6 py-4">
-                                <dl class="grid grid-cols-2 gap-4">
-                                    <div class="space-y-1">
-                                        <dt class="text-sm font-medium text-gray-500">Cart ID</dt>
-                                        <dd class="text-md font-semibold text-gray-900 break-all" id="cartId"></dd>
-                                    </div>
-                                    <div class="space-y-1">
-                                        <dt class="text-sm font-medium text-gray-500">Currency</dt>
-                                        <dd class="text-md font-semibold text-gray-900" id="cartCurrency"></dd>
-                                    </div>
-                                    <div class="space-y-1">
-                                        <dt class="text-sm font-medium text-gray-500">Country</dt>
-                                        <dd class="text-md font-semibold text-gray-900" id="cartCountry"></dd>
-                                    </div>
-                                    <div class="space-y-1">
-                                        <dt class="text-sm font-medium text-gray-500">Amount</dt>
-                                        <dd class="text-md font-semibold text-gray-900" id="cartAmount"></dd>
-                                    </div>
-                                </dl>
-                                <div class="mt-4">
-                                    <h3 class="text-lg font-semibold text-gray-900 mb-2">Cart Items</h3>
-                                    <div id="cart-items" class="space-y-3">
+        <div class="text-red-600 mb-4 mt-4 text-center font-medium" id="errors-output" role="alert"></div>
+        <div class="text-green-600 mb-4 mt-4 text-center font-medium" id="success-output" role="alert"></div>
+
+        <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row gap-6">
+                <div class="md:w-3/5">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-4">Available Products</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6" id="products-grid">
+                    </div>
+                </div>
+
+                <div class="md:w-2/5">
+                    <div class="step-container active" id="step-cart">
+                        <div>
+                            <h2 class="text-2xl font-bold text-gray-900 mb-4">Your Shopping Cart</h2>
+                            <div class="bg-white shadow-xl rounded-lg overflow-hidden">
+                                <div class="px-6 py-4">
+                                    <dl class="grid grid-cols-2 gap-4">
+                                        <div class="space-y-1">
+                                            <dt class="text-sm font-medium text-gray-500">Cart ID</dt>
+                                            <dd class="text-md font-semibold text-gray-900 break-all" id="cartId"></dd>
+                                        </div>
+                                        <div class="space-y-1">
+                                            <dt class="text-sm font-medium text-gray-500">Currency</dt>
+                                            <dd class="text-md font-semibold text-gray-900" id="cartCurrency"></dd>
+                                        </div>
+                                        <div class="space-y-1">
+                                            <dt class="text-sm font-medium text-gray-500">Country</dt>
+                                            <dd class="text-md font-semibold text-gray-900" id="cartCountry"></dd>
+                                        </div>
+                                        <div class="space-y-1">
+                                            <dt class="text-sm font-medium text-gray-500">Amount</dt>
+                                            <dd class="text-md font-semibold text-gray-900" id="cartAmount"></dd>
+                                        </div>
+                                    </dl>
+                                    <div class="mt-4">
+                                        <h3 class="text-lg font-semibold text-gray-900 mb-2">Cart Items</h3>
+                                        <div id="cart-items" class="space-y-3">
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
-                                <button class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150 ease-in-out"
+                                <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
+                                    <button
+                                        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150 ease-in-out"
                                         id="checkoutBtn">
-                                    Proceed to Checkout
-                                </button>
+                                        Proceed to Checkout
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
-                <div class="step-container" id="step-payment">
-                    <div>
-                        <h2 class="text-2xl font-bold text-gray-900 mb-4">Payment</h2>
-                        <div class="bg-white shadow-xl rounded-lg overflow-hidden">
-                            <div class="px-6 py-4">
-                                <h3 class="text-xl font-semibold text-gray-900 mb-4">Billing Information</h3>
-                                <div class="bg-gray-50 rounded-lg p-4 mb-4">
-                                    <form id="billingForm" class="space-y-3">
-                                        <div class="grid grid-cols-2 gap-3">
-                                            <div>
-                                                <label for="firstName" class="block text-sm font-medium text-gray-700">First Name</label>
-                                                <input type="text" id="firstName" name="firstName" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    <div class="step-container" id="step-payment">
+                        <div>
+                            <h2 class="text-2xl font-bold text-gray-900 mb-4">Payment</h2>
+                            <div class="bg-white shadow-xl rounded-lg overflow-hidden">
+                                <div class="px-6 py-4">
+                                    <h3 class="text-xl font-semibold text-gray-900 mb-4">Billing Information</h3>
+                                    <div class="bg-gray-50 rounded-lg p-4 mb-4">
+                                        <form id="billingForm" class="space-y-3">
+                                            <div class="grid grid-cols-2 gap-3">
+                                                <div>
+                                                    <label for="firstName"
+                                                        class="block text-sm font-medium text-gray-700">First
+                                                        Name</label>
+                                                    <input type="text" id="firstName" name="firstName"
+                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                </div>
+                                                <div>
+                                                    <label for="lastName"
+                                                        class="block text-sm font-medium text-gray-700">Last
+                                                        Name</label>
+                                                    <input type="text" id="lastName" name="lastName"
+                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                </div>
                                             </div>
-                                            <div>
-                                                <label for="lastName" class="block text-sm font-medium text-gray-700">Last Name</label>
-                                                <input type="text" id="lastName" name="lastName" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                            </div>
-                                        </div>
-                                        
-                                        <div>
-                                            <label for="email" class="block text-sm font-medium text-gray-700">Email</label>
-                                            <input type="email" id="email" name="email" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                        </div>
-                                        
-                                        <div>
-                                            <label for="phoneNumber" class="block text-sm font-medium text-gray-700">Phone Number</label>
-                                            <input type="tel" id="phoneNumber" name="phoneNumber" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                        </div>
-                                        
-                                        <div>
-                                            <label for="address1" class="block text-sm font-medium text-gray-700">Address Line 1</label>
-                                            <input type="text" id="address1" name="address1" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                        </div>
-                                        
-                                        <div>
-                                            <label for="address2" class="block text-sm font-medium text-gray-700">Address Line 2 (Optional)</label>
-                                            <input type="text" id="address2" name="address2" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                        </div>
-                                        
-                                        <div>
-                                            <label for="address3" class="block text-sm font-medium text-gray-700">Address Line 3 (Optional)</label>
-                                            <input type="text" id="address3" name="address3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                        </div>
-                                        
-                                        <div class="grid grid-cols-2 gap-3">
-                                            <div>
-                                                <label for="locality" class="block text-sm font-medium text-gray-700">City</label>
-                                                <input type="text" id="locality" name="locality" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                            </div>
-                                            <div>
-                                                <label for="administrativeArea" class="block text-sm font-medium text-gray-700">State/Province</label>
-                                                <input type="text" id="administrativeArea" name="administrativeArea" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                            </div>
-                                        </div>
-                                        
-                                        <div class="grid grid-cols-2 gap-3">
-                                            <div>
-                                                <label for="postalCode" class="block text-sm font-medium text-gray-700">Postal Code</label>
-                                                <input type="text" id="postalCode" name="postalCode" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                            </div>
-                                            <div>
-                                                <label for="country" class="block text-sm font-medium text-gray-700">Country</label>
-                                                <select id="country" name="country" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                                    <option value="">Select Country</option>
-                                                    <option value="US">United States</option>
-                                                    <option value="CA">Canada</option>
-                                                    <option value="GB">United Kingdom</option>
-                                                    <option value="DE">Germany</option>
-                                                    <option value="FR">France</option>
-                                                    <option value="ES">Spain</option>
-                                                    <option value="IT">Italy</option>
-                                                    <option value="AU">Australia</option>
-                                                    <option value="JP">Japan</option>
-                                                </select>
-                                            </div>
-                                        </div>
 
-                                        <h4 class="text-lg font-semibold text-gray-800 pt-4">Payment Details</h4>
-                                        <div>
-                                            <label for="cardholderName" class="block text-sm font-medium text-gray-700">Cardholder Name</label>
-                                            <input id="cardholderName" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" name="cardholderName" placeholder="Name on the card">
-                                        </div>
-                                        <div>
-                                            <label id="cardNumber-label" class="block text-sm font-medium text-gray-700">Card Number</label>
-                                            <div id="number-container" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10 p-2 border"></div>
-                                        </div>
-                                        <div class="grid grid-cols-2 gap-3">
                                             <div>
-                                                <label for="expMonth" class="block text-sm font-medium text-gray-700">Expiry month</label>
-                                                <select id="expMonth" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                                    <option>01</option>
-                                                    <option>02</option>
-                                                    <option>03</option>
-                                                    <option>04</option>
-                                                    <option>05</option>
-                                                    <option>06</option>
-                                                    <option>07</option>
-                                                    <option>08</option>
-                                                    <option>09</option>
-                                                    <option>10</option>
-                                                    <option>11</option>
-                                                    <option>12</option>
-                                                </select>
+                                                <label for="email"
+                                                    class="block text-sm font-medium text-gray-700">Email</label>
+                                                <input type="email" id="email" name="email"
+                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                            </div>
+
+                                            <div>
+                                                <label for="phoneNumber"
+                                                    class="block text-sm font-medium text-gray-700">Phone Number</label>
+                                                <input type="tel" id="phoneNumber" name="phoneNumber"
+                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                            </div>
+
+                                            <div>
+                                                <label for="address1"
+                                                    class="block text-sm font-medium text-gray-700">Address Line
+                                                    1</label>
+                                                <input type="text" id="address1" name="address1"
+                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                            </div>
+
+                                            <div>
+                                                <label for="address2"
+                                                    class="block text-sm font-medium text-gray-700">Address Line 2
+                                                    (Optional)</label>
+                                                <input type="text" id="address2" name="address2"
+                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                            </div>
+
+                                            <div>
+                                                <label for="address3"
+                                                    class="block text-sm font-medium text-gray-700">Address Line 3
+                                                    (Optional)</label>
+                                                <input type="text" id="address3" name="address3"
+                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                            </div>
+
+                                            <div class="grid grid-cols-2 gap-3">
+                                                <div>
+                                                    <label for="locality"
+                                                        class="block text-sm font-medium text-gray-700">City</label>
+                                                    <input type="text" id="locality" name="locality"
+                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                </div>
+                                                <div>
+                                                    <label for="administrativeArea"
+                                                        class="block text-sm font-medium text-gray-700">State/Province</label>
+                                                    <input type="text" id="administrativeArea" name="administrativeArea"
+                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                </div>
+                                            </div>
+
+                                            <div class="grid grid-cols-2 gap-3">
+                                                <div>
+                                                    <label for="postalCode"
+                                                        class="block text-sm font-medium text-gray-700">Postal
+                                                        Code</label>
+                                                    <input type="text" id="postalCode" name="postalCode"
+                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                </div>
+                                                <div>
+                                                    <label for="country"
+                                                        class="block text-sm font-medium text-gray-700">Country</label>
+                                                    <select id="country" name="country"
+                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                        <option value="">Select Country</option>
+                                                        <option value="US">United States</option>
+                                                        <option value="CA">Canada</option>
+                                                        <option value="GB">United Kingdom</option>
+                                                        <option value="DE">Germany</option>
+                                                        <option value="FR">France</option>
+                                                        <option value="ES">Spain</option>
+                                                        <option value="IT">Italy</option>
+                                                        <option value="AU">Australia</option>
+                                                        <option value="JP">Japan</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+
+                                            <h4 class="text-lg font-semibold text-gray-800 pt-4">Payment Details</h4>
+                                            <div>
+                                                <label for="cardholderName"
+                                                    class="block text-sm font-medium text-gray-700">Cardholder
+                                                    Name</label>
+                                                <input id="cardholderName"
+                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                                    name="cardholderName" placeholder="Name on the card">
                                             </div>
                                             <div>
-                                                <label for="expYear" class="block text-sm font-medium text-gray-700">Expiry year</label>
-                                                <select id="expYear" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                                    <option>2025</option>
-                                                    <option>2026</option>
-                                                    <option>2027</option>
-                                                    <option>2028</option>
-                                                    <option>2029</option>
-                                                    <option>2030</option>
-                                                    <option>2031</option>
-                                                </select>
+                                                <label id="cardNumber-label"
+                                                    class="block text-sm font-medium text-gray-700">Card Number</label>
+                                                <div id="number-container"
+                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10 p-2 border">
+                                                </div>
                                             </div>
-                                        </div>
-                                        <div>
-                                            <label for="securityCode-container" class="block text-sm font-medium text-gray-700">Security Code</label>
-                                            <div id="securityCode-container" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10 p-2 border"></div>
-                                        </div>
-                                        <input type="hidden" id="flexresponse" name="flexresponse">
-                                    </form>
+                                            <div class="grid grid-cols-2 gap-3">
+                                                <div>
+                                                    <label for="expMonth"
+                                                        class="block text-sm font-medium text-gray-700">Expiry
+                                                        month</label>
+                                                    <select id="expMonth"
+                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                        <option>01</option>
+                                                        <option>02</option>
+                                                        <option>03</option>
+                                                        <option>04</option>
+                                                        <option>05</option>
+                                                        <option>06</option>
+                                                        <option>07</option>
+                                                        <option>08</option>
+                                                        <option>09</option>
+                                                        <option>10</option>
+                                                        <option>11</option>
+                                                        <option>12</option>
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <label for="expYear"
+                                                        class="block text-sm font-medium text-gray-700">Expiry
+                                                        year</label>
+                                                    <select id="expYear"
+                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                                        <option>2025</option>
+                                                        <option>2026</option>
+                                                        <option>2027</option>
+                                                        <option>2028</option>
+                                                        <option>2029</option>
+                                                        <option>2030</option>
+                                                        <option>2031</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label for="securityCode-container"
+                                                    class="block text-sm font-medium text-gray-700">Security
+                                                    Code</label>
+                                                <div id="securityCode-container"
+                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10 p-2 border">
+                                                </div>
+                                            </div>
+                                            <input type="hidden" id="flexresponse" name="flexresponse">
+                                        </form>
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
-                                <button id="pay-button" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                                    Pay Now
-                                </button>
+                                <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
+                                    <button id="pay-button"
+                                        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                                        Pay Now
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
-</main>
+    </main>
 
-<script type="module">
-    import {CybersourcePaymentSDK} from "/src/cybersource-payment-s-d-k.ts";
-    import {getProducts} from "/src/coco/products.ts";
-    import {
-        createCart, 
-        getCart, 
-        addLineItem, 
-        hasCart, 
-        getCurrentCartId
-    } from "/src/coco/cart.ts";
+    <script type="module">
+        import { CybersourcePaymentSDK, Enabler } from "/src/main.ts";
+        import { getProducts } from "/src/coco/products.ts";
 
-    if (!CybersourcePaymentSDK.prototype.showStep) {
-        CybersourcePaymentSDK.prototype.showStep = function(stepId) {
-            document.querySelectorAll('.step-container').forEach(container => {
-                container.classList.remove('active');
+        import {
+            createCart,
+            getCart,
+            addLineItem,
+            hasCart,
+            getCurrentCartId
+        } from "/src/coco/cart.ts";
+
+        if (!CybersourcePaymentSDK.prototype.showStep) {
+            CybersourcePaymentSDK.prototype.showStep = function (stepId) {
+                document.querySelectorAll('.step-container').forEach(container => {
+                    container.classList.remove('active');
+                });
+
+                const targetStep = document.getElementById(stepId);
+                if (targetStep) {
+                    targetStep.classList.add('active');
+                } else {
+                    console.error(`Step container with ID '${stepId}' not found`);
+                }
+            };
+        }
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            const sdk = new CybersourcePaymentSDK({
+                environment: 'test'
             });
-            
-            const targetStep = document.getElementById(stepId);
-            if (targetStep) {
-                targetStep.classList.add('active');
-            } else {
-                console.error(`Step container with ID '${stepId}' not found`);
-            }
-        };
-    }
 
-    document.addEventListener("DOMContentLoaded", async () => {
-        const sdk = new CybersourcePaymentSDK({
-            environment: 'test'
-        });
+            const productsGrid = document.getElementById("products-grid");
+            const successOutput = document.getElementById("success-output");
+            const errorOutput = document.getElementById("errors-output");
 
-        const productsGrid = document.getElementById("products-grid");
-        const successOutput = document.getElementById("success-output");
-        const errorOutput = document.getElementById("errors-output");
-        
-        const showError = (message) => {
-            errorOutput.textContent = message;
-            errorOutput.style.display = "block";
-            successOutput.style.display = "none";
-            setTimeout(() => {
-                errorOutput.style.display = "none";
-            }, 5000);
-        };
-
-        const showSuccess = (message) => {
-            successOutput.textContent = message;
-            successOutput.style.display = "block";
-            errorOutput.style.display = "none";
-            setTimeout(() => {
+            const showError = (message) => {
+                errorOutput.textContent = message;
+                errorOutput.style.display = "block";
                 successOutput.style.display = "none";
-            }, 5000);
-        };
+                setTimeout(() => {
+                    errorOutput.style.display = "none";
+                }, 5000);
+            };
 
-        const refreshCart = async () => {
-            try {
-                const cart = await getCart();
-                
-                document.getElementById("cartId").textContent = cart.id;
-                document.getElementById("cartCurrency").textContent = cart.totalPrice.currencyCode;
-                document.getElementById("cartCountry").textContent = cart.country || "N/A";
-                
-                const totalAmount = cart.totalPrice.centAmount / 100;
-                document.getElementById("cartAmount").textContent = 
-                    new Intl.NumberFormat(undefined, {
-                        style: 'currency', 
-                        currency: cart.totalPrice.currencyCode
-                    }).format(totalAmount);
-                
-                const cartItemsContainer = document.getElementById("cart-items");
-                cartItemsContainer.innerHTML = "";
-                
-                if (cart.lineItems && cart.lineItems.length > 0) {
-                    cart.lineItems.forEach(item => {
-                        const itemElement = document.createElement("div");
-                        itemElement.className = "flex justify-between items-center p-3 border border-gray-200 rounded-lg";
-                        
-                        const itemPrice = item.price.value.centAmount / 100;
-                        const formattedPrice = new Intl.NumberFormat(undefined, {
-                            style: 'currency', 
-                            currency: item.price.value.currencyCode
-                        }).format(itemPrice);
-                        
-                        let itemName = 'Product';
-                        if (typeof item.name === 'string') {
-                            itemName = item.name;
-                        } else if (item.name && typeof item.name === 'object') {
-                            itemName = item.name['en-US'] || Object.values(item.name)[0] || 'Product';
-                        }
-                        
-                        itemElement.innerHTML = `
+            const showSuccess = (message) => {
+                successOutput.textContent = message;
+                successOutput.style.display = "block";
+                errorOutput.style.display = "none";
+                setTimeout(() => {
+                    successOutput.style.display = "none";
+                }, 5000);
+            };
+
+            const refreshCart = async () => {
+                try {
+                    const cart = await getCart();
+
+                    document.getElementById("cartId").textContent = cart.id;
+                    document.getElementById("cartCurrency").textContent = cart.totalPrice.currencyCode;
+                    document.getElementById("cartCountry").textContent = cart.country || "N/A";
+
+                    const totalAmount = cart.totalPrice.centAmount / 100;
+                    document.getElementById("cartAmount").textContent =
+                        new Intl.NumberFormat(undefined, {
+                            style: 'currency',
+                            currency: cart.totalPrice.currencyCode
+                        }).format(totalAmount);
+
+                    const cartItemsContainer = document.getElementById("cart-items");
+                    cartItemsContainer.innerHTML = "";
+
+                    if (cart.lineItems && cart.lineItems.length > 0) {
+                        cart.lineItems.forEach(item => {
+                            const itemElement = document.createElement("div");
+                            itemElement.className = "flex justify-between items-center p-3 border border-gray-200 rounded-lg";
+
+                            const itemPrice = item.price.value.centAmount / 100;
+                            const formattedPrice = new Intl.NumberFormat(undefined, {
+                                style: 'currency',
+                                currency: item.price.value.currencyCode
+                            }).format(itemPrice);
+
+                            let itemName = 'Product';
+                            if (typeof item.name === 'string') {
+                                itemName = item.name;
+                            } else if (item.name && typeof item.name === 'object') {
+                                itemName = item.name['en-US'] || Object.values(item.name)[0] || 'Product';
+                            }
+
+                            itemElement.innerHTML = `
                             <div>
                                 <h4 class="font-semibold text-gray-900">${itemName}</h4>
                                 <p class="text-sm text-gray-600">Quantity: ${item.quantity}</p>
                             </div>
                             <div class="text-right">
                                 <p class="font-semibold text-gray-900">${formattedPrice}</p>
-                                <p class="text-sm text-gray-600">Total: ${
-                                    new Intl.NumberFormat(undefined, {
-                                        style: 'currency', 
-                                        currency: item.price.value.currencyCode
-                                    }).format(itemPrice * item.quantity)
+                                <p class="text-sm text-gray-600">Total: ${new Intl.NumberFormat(undefined, {
+                                style: 'currency',
+                                currency: item.price.value.currencyCode
+                            }).format(itemPrice * item.quantity)
                                 }</p>
                             </div>
                         `;
-                        
-                        cartItemsContainer.appendChild(itemElement);
-                    });
-                } else {
-                    cartItemsContainer.innerHTML = `
+
+                            cartItemsContainer.appendChild(itemElement);
+                        });
+                    } else {
+                        cartItemsContainer.innerHTML = `
                         <p class="text-gray-500 italic">Your cart is empty</p>
                     `;
-                }
-                
-              
-                if (!document.getElementById('step-cart').classList.contains('active')) {
-                    sdk.showStep('step-cart');
-                }
-                
-            } catch (error) {
-                console.error("Error refreshing cart:", error);
-                if (error.message.includes("No cart found") || error.message.includes("Cart not found")) {
-                    try {
-                        await createDefaultCart();
-                        await refreshCart();
-                    } catch (cartError) {
-                        console.error("Failed to create default cart:", cartError);
-                        showError("There was an issue with your cart. Please try again.");
                     }
-                } else {
-                    showError("Failed to refresh cart information: " + error.message);
-                }
-            }
-        };
-        
-        const createDefaultCart = async () => {
-            const currency = "USD";
-            const country = "US";
-            const cart = await createCart(currency, country);
-            console.log("Created default cart:", cart);
-            showSuccess("Created a new shopping cart for you!");
-            return cart;
-        };
 
-        const addProductToCart = async (productId, variantId) => {
-            console.log("addProductToCart called with:", { productId, variantId });
-            
-            try {
-              
-                if (!hasCart()) {
-                    console.log("No cart found, creating a default one");
-                    await createDefaultCart();
-                }
-                
-                console.log("Adding product to cart:", { productId, variantId });
-                const updatedCart = await addLineItem(productId, variantId, 1);
-                console.log("Product added successfully, updated cart:", updatedCart);
-                
-                showSuccess("Product added to cart successfully!");
-                
-                await refreshCart();
-                
-            } catch (error) {
-                console.error("Error adding product to cart:", error);
-                showError("Failed to add product to cart: " + error.message);
-                
-                if (error.message.includes("Cart not found") || error.message.includes("No cart found")) {
-                    try {
-                        await createDefaultCart();
-                        await addLineItem(productId, variantId, 1);
-                        showSuccess("Product added to cart successfully!");
-                        await refreshCart();
-                    } catch (retryError) {
-                        console.error("Failed to retry adding product:", retryError);
-                        showError("There was an issue with your cart. Please try again.");
+
+                    if (!document.getElementById('step-cart').classList.contains('active')) {
+                        sdk.showStep('step-cart');
+                    }
+
+                } catch (error) {
+                    console.error("Error refreshing cart:", error);
+                    if (error.message.includes("No cart found") || error.message.includes("Cart not found")) {
+                        try {
+                            await createDefaultCart();
+                            await refreshCart();
+                        } catch (cartError) {
+                            console.error("Failed to create default cart:", cartError);
+                            showError("There was an issue with your cart. Please try again.");
+                        }
+                    } else {
+                        showError("Failed to refresh cart information: " + error.message);
                     }
                 }
-            }
-        };
+            };
 
-        const loadProducts = async () => {
-            try {
-                const products = await getProducts();
-                console.log("Products loaded:", products ? products.length : 0);
-                
-                productsGrid.innerHTML = "";
-                
-                if (products && products.length > 0) {
-                    console.log("Processing products...");
-                    products.forEach((product, index) => {
-                        console.log(`Processing product ${index + 1}/${products.length}:`, product.id);
-                        
-                        // Access product data through the masterData.current path
-                        if (!product.masterData || !product.masterData.current) {
-                            console.warn("Product has invalid structure:", product.id);
-                            return;
+            const createDefaultCart = async () => {
+                const currency = "USD";
+                const country = "US";
+                const cart = await createCart(currency, country);
+                console.log("Created default cart:", cart);
+                showSuccess("Created a new shopping cart for you!");
+                return cart;
+            };
+
+            const addProductToCart = async (productId, variantId) => {
+                console.log("addProductToCart called with:", { productId, variantId });
+
+                try {
+
+                    if (!hasCart()) {
+                        console.log("No cart found, creating a default one");
+                        await createDefaultCart();
+                    }
+
+                    console.log("Adding product to cart:", { productId, variantId });
+                    const updatedCart = await addLineItem(productId, variantId, 1);
+                    console.log("Product added successfully, updated cart:", updatedCart);
+
+                    showSuccess("Product added to cart successfully!");
+
+                    await refreshCart();
+
+                } catch (error) {
+                    console.error("Error adding product to cart:", error);
+                    showError("Failed to add product to cart: " + error.message);
+
+                    if (error.message.includes("Cart not found") || error.message.includes("No cart found")) {
+                        try {
+                            await createDefaultCart();
+                            await addLineItem(productId, variantId, 1);
+                            showSuccess("Product added to cart successfully!");
+                            await refreshCart();
+                        } catch (retryError) {
+                            console.error("Failed to retry adding product:", retryError);
+                            showError("There was an issue with your cart. Please try again.");
                         }
-                        
-                        const productData = product.masterData.current;
-                        
-                        if (!productData.name) {
-                            console.warn("Product has no name:", product.id);
-                            return;
-                        }
-                        
-                        const name = productData.name['en-US'] || 
-                                     Object.values(productData.name)[0] || 
-                                     'Product';
-                        
-                        const masterVariant = productData.masterVariant;
-                        
-                        if (!masterVariant || !masterVariant.prices || masterVariant.prices.length === 0) {
-                            console.warn("Product has no valid prices:", product.id);
-                            return; 
-                        }
-                        
-                        console.log(`Creating card for product: ${name}`);
-                        
-                        const price = masterVariant.prices[0].value.centAmount / 100;
-                        const currency = masterVariant.prices[0].value.currencyCode;
-                        
-                        let displayPrice = price;
-                        let displayOriginalPrice = null;
-                        
-                        if (masterVariant.prices[0].discounted) {
-                            displayPrice = masterVariant.prices[0].discounted.value.centAmount / 100;
-                            displayOriginalPrice = price;
-                        }
-                        
-                        const productCard = document.createElement("div");
-                        productCard.className = "bg-white rounded-lg shadow-md overflow-hidden";
-                        
-                        const cardContent = document.createElement("div");
-                        cardContent.className = "p-4";
-                        
-                        const imageContainer = document.createElement("div");
-                        imageContainer.className = "flex justify-center";
-                        
-                        let imageUrl = '/vite.svg'; 
-                        if (masterVariant.images && masterVariant.images.length > 0) {
-                            imageUrl = masterVariant.images[0].url;
-                        }
-                        
-                        const image = document.createElement("img");
-                        image.src = imageUrl;
-                        image.alt = name;
-                        image.className = "h-48 object-contain";
-                        imageContainer.appendChild(image);
-                        
-                        const title = document.createElement("h3");
-                        title.className = "mt-4 text-lg font-semibold text-gray-900";
-                        title.textContent = name;
-                        
-                        const priceContainer = document.createElement("p");
-                        priceContainer.className = "mt-2 text-gray-600";
-                        
-                        if (displayOriginalPrice) {
-                            const originalPrice = document.createElement("span");
-                            originalPrice.className = "line-through text-gray-500";
-                            originalPrice.textContent = new Intl.NumberFormat(undefined, {
-                                style: 'currency', currency
-                            }).format(displayOriginalPrice);
-                            
-                            const discountedPrice = document.createElement("span");
-                            discountedPrice.className = "font-bold text-red-600 ml-2";
-                            discountedPrice.textContent = new Intl.NumberFormat(undefined, {
-                                style: 'currency', currency
-                            }).format(displayPrice);
-                            
-                            priceContainer.appendChild(originalPrice);
-                            priceContainer.appendChild(discountedPrice);
-                        } else {
-                            priceContainer.textContent = "Price: " + new Intl.NumberFormat(undefined, {
-                                style: 'currency', currency
-                            }).format(displayPrice);
-                        }
-                        
-                        const addButton = document.createElement("button");
-                        addButton.type = "button";
-                        addButton.className = "mt-4 w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 transition duration-150 ease-in-out add-to-cart-btn";
-                        addButton.textContent = "Add to Cart";
-                        addButton.setAttribute("data-product-id", product.id);
-                        addButton.setAttribute("data-variant-id", masterVariant.id.toString());
-                        
-                        addButton.addEventListener("click", function(e) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            console.log("Button clicked directly:", product.id, masterVariant.id);
-                            addProductToCart(product.id, masterVariant.id);
+                    }
+                }
+            };
+
+            const loadProducts = async () => {
+                try {
+                    const products = await getProducts();
+                    console.log("Products loaded:", products ? products.length : 0);
+
+                    productsGrid.innerHTML = "";
+
+                    if (products && products.length > 0) {
+                        console.log("Processing products...");
+                        products.forEach((product, index) => {
+                            console.log(`Processing product ${index + 1}/${products.length}:`, product.id);
+
+                            if (!product.masterData || !product.masterData.current) {
+                                console.warn("Product has invalid structure:", product.id);
+                                return;
+                            }
+
+                            const productData = product.masterData.current;
+
+                            if (!productData.name) {
+                                console.warn("Product has no name:", product.id);
+                                return;
+                            }
+
+                            const name = productData.name['en-US'] ||
+                                Object.values(productData.name)[0] ||
+                                'Product';
+
+                            const masterVariant = productData.masterVariant;
+
+                            if (!masterVariant || !masterVariant.prices || masterVariant.prices.length === 0) {
+                                console.warn("Product has no valid prices:", product.id);
+                                return;
+                            }
+
+                            console.log(`Creating card for product: ${name}`);
+
+                            const price = masterVariant.prices[0].value.centAmount / 100;
+                            const currency = masterVariant.prices[0].value.currencyCode;
+
+                            let displayPrice = price;
+                            let displayOriginalPrice = null;
+
+                            if (masterVariant.prices[0].discounted) {
+                                displayPrice = masterVariant.prices[0].discounted.value.centAmount / 100;
+                                displayOriginalPrice = price;
+                            }
+
+                            const productCard = document.createElement("div");
+                            productCard.className = "bg-white rounded-lg shadow-md overflow-hidden";
+
+                            const cardContent = document.createElement("div");
+                            cardContent.className = "p-4";
+
+                            const imageContainer = document.createElement("div");
+                            imageContainer.className = "flex justify-center";
+
+                            let imageUrl = '/vite.svg';
+                            if (masterVariant.images && masterVariant.images.length > 0) {
+                                imageUrl = masterVariant.images[0].url;
+                            }
+
+                            const image = document.createElement("img");
+                            image.src = imageUrl;
+                            image.alt = name;
+                            image.className = "h-48 object-contain";
+                            imageContainer.appendChild(image);
+
+                            const title = document.createElement("h3");
+                            title.className = "mt-4 text-lg font-semibold text-gray-900";
+                            title.textContent = name;
+
+                            const priceContainer = document.createElement("p");
+                            priceContainer.className = "mt-2 text-gray-600";
+
+                            if (displayOriginalPrice) {
+                                const originalPrice = document.createElement("span");
+                                originalPrice.className = "line-through text-gray-500";
+                                originalPrice.textContent = new Intl.NumberFormat(undefined, {
+                                    style: 'currency', currency
+                                }).format(displayOriginalPrice);
+
+                                const discountedPrice = document.createElement("span");
+                                discountedPrice.className = "font-bold text-red-600 ml-2";
+                                discountedPrice.textContent = new Intl.NumberFormat(undefined, {
+                                    style: 'currency', currency
+                                }).format(displayPrice);
+
+                                priceContainer.appendChild(originalPrice);
+                                priceContainer.appendChild(discountedPrice);
+                            } else {
+                                priceContainer.textContent = "Price: " + new Intl.NumberFormat(undefined, {
+                                    style: 'currency', currency
+                                }).format(displayPrice);
+                            }
+
+                            const addButton = document.createElement("button");
+                            addButton.type = "button";
+                            addButton.className = "mt-4 w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 transition duration-150 ease-in-out add-to-cart-btn";
+                            addButton.textContent = "Add to Cart";
+                            addButton.setAttribute("data-product-id", product.id);
+                            addButton.setAttribute("data-variant-id", masterVariant.id.toString());
+
+                            addButton.addEventListener("click", function (e) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                console.log("Button clicked directly:", product.id, masterVariant.id);
+                                addProductToCart(product.id, masterVariant.id);
+                            });
+
+                            cardContent.appendChild(imageContainer);
+                            cardContent.appendChild(title);
+                            cardContent.appendChild(priceContainer);
+                            cardContent.appendChild(addButton);
+
+                            productCard.appendChild(cardContent);
+
+                            productsGrid.appendChild(productCard);
                         });
-                        
-                        cardContent.appendChild(imageContainer);
-                        cardContent.appendChild(title);
-                        cardContent.appendChild(priceContainer);
-                        cardContent.appendChild(addButton);
-                        
-                        productCard.appendChild(cardContent);
-                        
-                        productsGrid.appendChild(productCard);
-                    });
-                    
-                    console.log("All product cards created and added to the grid");
-                } else {
-                    productsGrid.innerHTML = `
+
+                        console.log("All product cards created and added to the grid");
+                    } else {
+                        productsGrid.innerHTML = `
                         <div class="col-span-full text-center text-gray-500 py-8">
                             <p>No products found</p>
                         </div>
                     `;
-                }
-                
-            } catch (error) {
-                console.error("Error loading products:", error);
-                productsGrid.innerHTML = `
+                    }
+
+                } catch (error) {
+                    console.error("Error loading products:", error);
+                    productsGrid.innerHTML = `
                     <div class="col-span-full text-center text-red-500 py-8">
                         <p>Failed to load products</p>
                     </div>
                 `;
-            }
-        };
-        
-        document.addEventListener('click', function(e) {
-            const target = e.target;
-            
-            if (target && (target.classList.contains('add-to-cart-btn') || 
-                          (target.parentElement && target.parentElement.classList.contains('add-to-cart-btn')))) {
-                
-                e.preventDefault();
-                e.stopPropagation();
-                
-                const button = target.classList.contains('add-to-cart-btn') ? target : target.parentElement;
-                
-                console.log("Global click handler caught button click:", button);
-                
-                const productId = button.getAttribute('data-product-id');
-                const variantId = parseInt(button.getAttribute('data-variant-id'), 10);
-                
-                console.log("Global handler adding to cart:", { productId, variantId });
-                addProductToCart(productId, variantId);
-                
-                return false;
-            }
-        }, true);
+                }
+            };
 
-        try {
-            if (hasCart()) {
-                console.log("Existing cart found in session");
-                await refreshCart();
-            } else {
-                console.log("No cart found, creating a default one");
-                await createDefaultCart();
-                await refreshCart();
-            }
-            
-            await loadProducts();
-            
-        } catch (error) {
-            console.error("Error during initialization:", error);
+            document.addEventListener('click', function (e) {
+                const target = e.target;
+
+                if (target && (target.classList.contains('add-to-cart-btn') ||
+                    (target.parentElement && target.parentElement.classList.contains('add-to-cart-btn')))) {
+
+                    e.preventDefault();
+                    e.stopPropagation();
+
+                    const button = target.classList.contains('add-to-cart-btn') ? target : target.parentElement;
+
+                    console.log("Global click handler caught button click:", button);
+
+                    const productId = button.getAttribute('data-product-id');
+                    const variantId = parseInt(button.getAttribute('data-variant-id'), 10);
+
+                    console.log("Global handler adding to cart:", { productId, variantId });
+                    addProductToCart(productId, variantId);
+
+                    return false;
+                }
+            }, true);
+
             try {
+                if (hasCart()) {
+                    console.log("Existing cart found in session");
+                    await refreshCart();
+                } else {
+                    console.log("No cart found, creating a default one");
+                    await createDefaultCart();
+                    await refreshCart();
+                }
+
                 await loadProducts();
-            } catch (loadError) {
-                console.error("Failed to load products during recovery:", loadError);
-            }
-        }
 
-        document.getElementById("checkoutBtn").addEventListener("click", async () => {
-            try {
-                const cartData = await getCart();
-                const currency = cartData.totalPrice.currencyCode;
-                const country = cartData.country;
-                const amount = cartData.totalPrice.centAmount / 100;
-
-                if (!currency || !country || isNaN(amount)) {
-                    throw new Error("Missing required cart information or invalid amount. Please create a cart first.");
-                }
-
-                const cartId = cartData.id;
-                const sessionId = await getSessionId(cartId);
-
-                const { captureContext, clientLibrary, clientLibraryIntegrity } = await sdk.getCaptureContext({
-                    processorUrl: __VITE_PROCESSOR_URL__,
-                    sessionId: sessionId,
-                    totalAmount: amount.toString(),
-                    currency: currency,
-                    country: country,
-                });
-
-                await loadFlexSdk(clientLibrary, clientLibraryIntegrity, () => {
-                    setupMicroform(captureContext);
-                });
-
-                sdk.showStep('step-payment');
-                
-                if (country) {
-                    const countrySelect = document.getElementById('country');
-                    if (countrySelect) {
-                        countrySelect.value = country;
-                    }
-                }
-                
             } catch (error) {
-                console.error("Error starting payment:", error);
-                showError(error.message);
-            }
-        });
-
-        document.getElementById("currency").addEventListener("change", (e) => {
-            const currency = e.target.value;
-            const symbolMap = {'USD': '$', 'EUR': '€', 'GBP': '£'};
-            document.getElementById("currency-symbol").textContent = symbolMap[currency] || '$';
-            document.getElementById("currency-code").textContent = currency || 'USD';
-        });
-    });
-
-    function loadFlexSdk(clientLibrary, integrity, callback) {
-        const script = document.createElement('script');
-        script.src = clientLibrary;
-        if (integrity) {
-            script.integrity = integrity;
-            script.crossOrigin = 'anonymous';
-        }
-        script.onload = callback;
-        script.onerror = () => console.error('Failed to load the Flex Microform SDK.');
-        document.head.appendChild(script);
-    }
-
-    // Microform integration for payment step
-    let microformInstance;
-    function setupMicroform(captureContext) {
-        if (!window.Flex) {
-            document.getElementById("errors-output").textContent = "Microform SDK not loaded.";
-            return;
-        }
-
-        const myStyles = {  
-            'input': {
-                'font-size': '1rem',
-                'line-height': '1.5',
-                'color': '#495057',
-                'font-family': 'sans-serif'
-            },  
-            ':focus': { 'color': 'blue' },  
-            ':disabled': { 'cursor': 'not-allowed' },  
-            'valid': { 'color': '#28a745' },  
-            'invalid': { 'color': '#dc3545' }
-        };
-
-        const flex = new Flex(captureContext);
-        microformInstance = flex.microform({ styles: myStyles });
-
-        const numberField = microformInstance.createField('number', { placeholder: 'Enter card number' });
-        numberField.load('#number-container');
-
-        const securityCodeField = microformInstance.createField('securityCode', { placeholder: '•••' });
-        securityCodeField.load('#securityCode-container');
-
-        setupPayButton();
-    }
-
-    function setupPayButton() {
-        const payButton = document.getElementById("pay-button");
-        if(payButton.dataset.listener) return;
-        payButton.dataset.listener = true;
-
-        payButton.addEventListener("click", function(e) {
-            e.preventDefault();
-
-            const options = {    
-                expirationMonth: document.querySelector('#expMonth').value,  
-                expirationYear: document.querySelector('#expYear').value 
-            };  
-
-            microformInstance.createToken(options, function(err, token) {
-                if (err) {
-                    document.getElementById("errors-output").textContent = err.message;
-                    return;
+                console.error("Error during initialization:", error);
+                try {
+                    await loadProducts();
+                } catch (loadError) {
+                    console.error("Failed to load products during recovery:", loadError);
                 }
-                document.getElementById("flexresponse").value = JSON.stringify(token);
-                // At this point, you would typically submit the form to your server.
-                // For this example, we'll just log it.
-                console.log('Token:', token);
-                showSuccess('Payment token created successfully! Check the console.');
-                // document.getElementById("billingForm").submit();
+            }
+
+            document.getElementById("checkoutBtn").addEventListener("click", async () => {
+                try {
+                    const cartData = await getCart();
+                    const currency = cartData.totalPrice.currencyCode;
+                    const country = cartData.country;
+                    const amount = cartData.totalPrice.centAmount / 100;
+
+                    if (!currency || !country || isNaN(amount)) {
+                        throw new Error("Missing required cart information or invalid amount. Please create a cart first.");
+                    }
+
+                    const cartId = cartData.id;
+                    const sessionId = await getSessionId(cartId);
+
+                    const enabler = new Enabler({
+                        processorUrl: __VITE_PROCESSOR_URL__,
+                        sessionId: sessionId,
+                        onComplete: ({ isSuccess, paymentReference }) => {
+                            console.log("Payment complete:", { isSuccess, paymentReference });
+                            if (isSuccess) {
+                                showSuccess(`Payment successful! Reference: ${paymentReference}`);
+                            } else {
+                                showError("Payment failed. Please try again.");
+                            }
+                        },
+                        onError: (error) => {
+                            console.error("Payment error:", error);
+                            showError(error.message || "Payment failed. Please try again.");
+                        }
+                    });
+
+
+                    const cardBuilder = await enabler.createComponentBuilder('card');
+                    const cardComponent = await cardBuilder.build({
+                        showPayButton: false
+                    });
+
+                    const paymentContainer = document.getElementById('step-payment');
+                    const billingForm = paymentContainer.querySelector('#billingForm');
+                    billingForm.innerHTML = '';
+
+                    await cardComponent.mount('#billingForm');
+
+                    const payButton = document.getElementById("pay-button");
+                    if (!payButton.dataset.listener) {
+                        payButton.dataset.listener = 'true';
+                        payButton.addEventListener("click", async (e) => {
+                            e.preventDefault();
+                            try {
+                                await cardComponent.submit();
+                            } catch (error) {
+                                console.error("Submit error:", error);
+                                showError("Payment submission failed. Please try again.");
+                            }
+                        });
+                    }
+
+                    sdk.showStep('step-payment');
+
+                } catch (error) {
+                    console.error("Error starting payment:", error);
+                    showError(error.message);
+                }
             });
+
         });
-    }
-</script>
+    </script>
 </body>
+
 </html>

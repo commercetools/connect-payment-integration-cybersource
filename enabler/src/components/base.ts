@@ -1,47 +1,58 @@
-import { CybersourcePaymentSDK } from '../cybersource-payment-s-d-k.ts';
-import { ComponentOptions, PaymentComponent, PaymentMethod, PaymentResult } from '../payment-enabler/payment-enabler';
-import { BaseOptions } from "../payment-enabler/cybersource-payment-enabler.ts";
+import type { CybersourcePaymentSDK } from "../cybersource-payment-s-d-k.ts";
+import type {
+	ComponentOptions,
+	PaymentComponent,
+	PaymentMethod,
+	PaymentResult,
+} from "../payment-enabler/payment-enabler";
+import type { BaseOptions } from "../payment-enabler/cybersource-payment-enabler.ts";
 
 export type ElementOptions = {
-  paymentMethod: PaymentMethod;
+	paymentMethod: PaymentMethod;
 };
-
-
 
 /**
  * Base Web Component
  */
 export abstract class BaseComponent implements PaymentComponent {
-  protected paymentMethod: ElementOptions['paymentMethod'];
-  protected sdk: CybersourcePaymentSDK;
-  protected processorUrl: BaseOptions['processorUrl'];
-  protected sessionId: BaseOptions['sessionId'];
-  protected environment: BaseOptions['environment'];
-  protected onComplete: (result: PaymentResult) => void;
-  protected onError: (error?: any) => void;
+	protected paymentMethod: ElementOptions["paymentMethod"];
+	protected sdk: CybersourcePaymentSDK;
+	protected processorUrl: BaseOptions["processorUrl"];
+	protected sessionId: BaseOptions["sessionId"];
+	protected environment: BaseOptions["environment"];
+	protected onComplete: (result: PaymentResult) => void;
+	protected onError: (
+		error?: Error | { message: string; type?: string },
+	) => void;
+	protected componentOptions: ComponentOptions;
 
-  constructor(paymentMethod: PaymentMethod, baseOptions: BaseOptions, _componentOptions: ComponentOptions) {
-    this.paymentMethod = paymentMethod;
-    this.sdk = baseOptions.sdk;
-    this.processorUrl = baseOptions.processorUrl;
-    this.sessionId = baseOptions.sessionId;
-    this.environment = baseOptions.environment;
-    this.onComplete = baseOptions.onComplete;
-    this.onError = baseOptions.onError;
-  }
+	constructor(
+		paymentMethod: PaymentMethod,
+		baseOptions: BaseOptions,
+		componentOptions: ComponentOptions,
+	) {
+		this.paymentMethod = paymentMethod;
+		this.sdk = baseOptions.sdk;
+		this.processorUrl = baseOptions.processorUrl;
+		this.sessionId = baseOptions.sessionId;
+		this.environment = baseOptions.environment;
+		this.onComplete = baseOptions.onComplete;
+		this.onError = baseOptions.onError;
+		this.componentOptions = componentOptions;
+	}
 
-  abstract submit(): void;
+	abstract submit(): void;
 
-  abstract mount(selector: string): void ;
+	abstract mount(selector: string): void;
 
-  showValidation?(): void;
-  isValid?(): boolean;
-  getState?(): {
-    card?: {
-      endDigits?: string;
-      brand?: string;
-      expiryDate? : string;
-    }
-  };
-  isAvailable?(): Promise<boolean>;
+	showValidation?(): void;
+	isValid?(): boolean;
+	getState?(): {
+		card?: {
+			endDigits?: string;
+			brand?: string;
+			expiryDate?: string;
+		};
+	};
+	isAvailable?(): Promise<boolean>;
 }
