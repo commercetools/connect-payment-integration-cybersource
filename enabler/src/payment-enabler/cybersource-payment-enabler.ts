@@ -3,7 +3,7 @@ import { InvoiceBuilder } from "../components/payment-methods/invoice/invoice";
 import { PurchaseOrderBuilder } from "../components/payment-methods/purchase-order/purchase-order";
 import { CybersourcePaymentSDK } from "../cybersource-payment-s-d-k.ts";
 
-import {
+import type {
 	DropinType,
 	EnablerOptions,
 	PaymentComponentBuilder,
