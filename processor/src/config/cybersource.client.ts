@@ -175,8 +175,6 @@ export class CybersourceClient {
 	): Promise<ApiResponseDTO<T>> {
 		try {
 
-	
-
 			const response = await this.client.post<T>(url, data, config);
 			return this.createApiResponse(
 				response.status,

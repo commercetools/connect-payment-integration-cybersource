@@ -236,6 +236,65 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		}
 	}
 
+	async actionGetCheckoutCaptureContext(
+		request: CaptureContextAmountDetailsSchemaType,
+	): Promise<string> {
+		try {
+			const targetOrigin = getConfig().cybersourceTargetOrigin as string;
+			const captureContextRequest: CybersourceCaptureContext = {
+				clientVersion: "v2",
+				targetOrigins: [`https://${targetOrigin}`],
+				allowedCardNetworks: this.getAllowedCardNetworks(),
+				allowedPaymentTypes: ["CARD"],
+				country: request.country || "US",
+				locale: "en_US",
+				captureMandate: {
+					billingType: "FULL",
+					requestEmail: true,
+					requestPhone: true,
+					requestShipping: true,
+					showAcceptedNetworkIcons: true,
+				},
+				completeMandate: {
+					type: "AUTH",
+					decisionManager: true,
+				},
+				orderInformation: {
+					amountDetails: {
+						totalAmount: request.totalAmount,
+						currency: request.currency,
+					},
+					...(request.billTo && { billTo: request.billTo }),
+				},
+			};
+
+			const response = await this.cybersourceClient.post<string>(
+				"/microform/v2/sessions",
+				captureContextRequest,
+			);
+
+			appLogger.info(
+				{
+					statusCode: response.statusCode,
+					headers: response.headers,
+					data: response.data,
+				},
+				"Capture Context Response",
+			);
+
+			return response.data;
+		} catch (error) {
+			appLogger.error(
+				{
+					message: error instanceof Error ? error.message : "Unknown error",
+					error,
+				},
+				"Capture Context Error",
+			);
+			throw error;
+		}
+	}
+
 	public async status(): Promise<StatusResponse> {
 		const config = getConfig();
 		const handler = await statusHandler({
@@ -423,8 +482,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				"Payment captured successfully",
 			);
 
-
-			const paymentStatus = this.convertCaptureStatusToTransactionState(	
+			const paymentStatus = this.convertCaptureStatusToTransactionState(
 				response.data.status,
 			);
 
@@ -443,9 +501,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			});
 
 			return {
-				outcome: this.convertCybersourceStatusToOutcome(
-					response.data.status,
-				),
+				outcome: this.convertCybersourceStatusToOutcome(response.data.status),
 				pspReference: response.data.id,
 			};
 		} catch (error: unknown) {
@@ -474,7 +530,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				},
 			};
 
-
 			const url = `/pts/v2/payments/${payment.interfaceId}/voids`;
 
 			appLogger.info(
@@ -486,9 +541,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			);
 
 			const response =
-				await this.cybersourceClient.post<CybersourcePaymentResponse>(
-					url
-				);
+				await this.cybersourceClient.post<CybersourcePaymentResponse>(url);
 
 			appLogger.info(
 				{
@@ -1092,32 +1145,36 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 	private convertCybersourceStatusToOutcome(
 		status?: string,
-		reason?: string
+		reason?: string,
 	): PaymentModificationStatus {
 		const s = status ? status.toUpperCase() : "";
 		const r = reason ? reason.toUpperCase() : "";
 		// Success/approved states
-		if ([
-			"AUTHORIZED",
-			"APPROVED",
-			"PARTIAL_AUTHORIZED",
-			"AUTHORIZED_PENDING_REVIEW",
-			"PENDING_AUTHENTICATION"
-		].includes(s)) {
+		if (
+			[
+				"AUTHORIZED",
+				"APPROVED",
+				"PARTIAL_AUTHORIZED",
+				"AUTHORIZED_PENDING_REVIEW",
+				"PENDING_AUTHENTICATION",
+			].includes(s)
+		) {
 			return PaymentModificationStatus.APPROVED;
 		}
 		// Pending states
-		if ([ "PENDING_AUTHENTICATION", "AUTHORIZED_PENDING_REVIEW"].includes(s)) {
+		if (["PENDING_AUTHENTICATION", "AUTHORIZED_PENDING_REVIEW"].includes(s)) {
 			return PaymentModificationStatus.RECEIVED;
 		}
 		// Declined/failure states
-		if ([
-			"DECLINED",
-			"AUTHORIZED_RISK_DECLINED",
-			"INVALID_REQUEST",
-			"SERVER_ERROR",
-			"REJECTED"
-		].includes(s)) {
+		if (
+			[
+				"DECLINED",
+				"AUTHORIZED_RISK_DECLINED",
+				"INVALID_REQUEST",
+				"SERVER_ERROR",
+				"REJECTED",
+			].includes(s)
+		) {
 			return PaymentModificationStatus.REJECTED;
 		}
 		// Fallback
@@ -1146,13 +1203,30 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	/**
 	 * Converts CyberSource Payment API status/reason to TransactionState
 	 */
-	private convertPaymentStatusToTransactionState(status: string, reason?: string): TransactionState {
+	private convertPaymentStatusToTransactionState(
+		status: string,
+		reason?: string,
+	): TransactionState {
 		const s = status?.toUpperCase();
 		const r = reason?.toUpperCase();
-		if (["AUTHORIZED", "PARTIAL_AUTHORIZED", "AUTHORIZED_PENDING_REVIEW", "PENDING_AUTHENTICATION"].includes(s)) {
+		if (
+			[
+				"AUTHORIZED",
+				"PARTIAL_AUTHORIZED",
+				"AUTHORIZED_PENDING_REVIEW",
+				"PENDING_AUTHENTICATION",
+			].includes(s)
+		) {
 			return "Pending";
 		}
-		if (["DECLINED", "AUTHORIZED_RISK_DECLINED", "INVALID_REQUEST", "SERVER_ERROR"].includes(s)) {
+		if (
+			[
+				"DECLINED",
+				"AUTHORIZED_RISK_DECLINED",
+				"INVALID_REQUEST",
+				"SERVER_ERROR",
+			].includes(s)
+		) {
 			return "Failure";
 		}
 		if (s === "AUTHORIZED" && (!r || r === "N/A")) {
@@ -1164,7 +1238,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	/**
 	 * Converts CyberSource Capture API status/reason to TransactionState
 	 */
-	private convertCaptureStatusToTransactionState(status: string, reason?: string): TransactionState {
+	private convertCaptureStatusToTransactionState(
+		status: string,
+		reason?: string,
+	): TransactionState {
 		const s = status?.toUpperCase();
 		if (s === "PENDING") return "Pending";
 		if (s === "INVALID_REQUEST" || s === "SERVER_ERROR") return "Failure";
@@ -1174,7 +1251,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	/**
 	 * Converts CyberSource Reversal API status/reason to TransactionState
 	 */
-	private convertReversalStatusToTransactionState(status: string, reason?: string): TransactionState {
+	private convertReversalStatusToTransactionState(
+		status: string,
+		reason?: string,
+	): TransactionState {
 		const s = status?.toUpperCase();
 		if (s === "REVERSED") return "Success";
 		if (s === "SERVER_ERROR" || s === "INVALID_REQUEST") return "Failure";
@@ -1184,7 +1264,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	/**
 	 * Converts CyberSource Refund API status/reason to TransactionState
 	 */
-	private convertRefundStatusToTransactionState(status: string, reason?: string): TransactionState {
+	private convertRefundStatusToTransactionState(
+		status: string,
+		reason?: string,
+	): TransactionState {
 		const s = status?.toUpperCase();
 		if (s === "PENDING") return "Pending";
 		if (s === "INVALID_REQUEST" || s === "SERVER_ERROR") return "Failure";

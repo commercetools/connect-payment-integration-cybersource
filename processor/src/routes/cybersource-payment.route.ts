@@ -316,7 +316,7 @@ export async function cybersourcePaymentRoutes(
 		Body: CaptureContextAmountDetailsSchemaType;
 		Reply: { captureContext: string } | ErrorResponseDTO;
 	}>(
-		"/capture_context",
+		"/uc_capture_context",
 		{
 			schema: {
 				body: CaptureContextAmountDetailsSchema,
@@ -343,6 +343,64 @@ export async function cybersourcePaymentRoutes(
 
 				const captureContext =
 					await opts.paymentService.actionGetUnifiedCheckoutCaptureContext(
+						request.body,
+					);
+				return reply.status(200).send({ captureContext });
+			} catch (error) {
+				appLogger.error(
+					{ error: error instanceof Error ? error.message : "Unknown error" },
+					"Error getting capture context",
+				);
+
+				if (
+					error instanceof Error &&
+					error.message.includes("validation failed")
+				) {
+					return reply.status(400).send({
+						error: "Bad Request",
+						message: error.message,
+					});
+				}
+
+				return reply.status(500).send({
+					error: "Internal Server Error",
+					message: "Failed to get capture context",
+				});
+			}
+		},
+	);
+
+	fastify.post<{
+		Body: CaptureContextAmountDetailsSchemaType;
+		Reply: { captureContext: string } | ErrorResponseDTO;
+	}>(
+		"/capture_context",
+		{
+			schema: {
+				body: CaptureContextAmountDetailsSchema,
+				response: {
+					200: Type.Object({
+						captureContext: Type.String(),
+					}),
+					400: ErrorResponseSchema,
+					500: ErrorResponseSchema,
+				},
+			},
+			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
+		},
+		async (request, reply) => {
+			try {
+				appLogger.info(
+					{
+						totalAmount: request.body.totalAmount,
+						currency: request.body.currency,
+						country: request.body.country,
+					},
+					"Processing capture context request",
+				);
+
+				const captureContext =
+					await opts.paymentService.actionGetCheckoutCaptureContext(
 						request.body,
 					);
 				return reply.status(200).send({ captureContext });
