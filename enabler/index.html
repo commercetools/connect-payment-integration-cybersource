@@ -158,7 +158,7 @@
     </main>
 
     <script type="module">
-        import { CybersourcePaymentSDK, Enabler } from "/src/main.ts";
+        import { Enabler } from "/src/main.ts";
         import { getProducts } from "/src/coco/products.ts";
 
         import {
@@ -169,8 +169,12 @@
             getCurrentCartId
         } from "/src/coco/cart.ts";
 
-        if (!CybersourcePaymentSDK.prototype.showStep) {
-            CybersourcePaymentSDK.prototype.showStep = function (stepId) {
+        document.addEventListener("DOMContentLoaded", async () => {
+            const productsGrid = document.getElementById("products-grid");
+            const successOutput = document.getElementById("success-output");
+            const errorOutput = document.getElementById("errors-output");
+
+            const showStep = (stepId) => {
                 document.querySelectorAll('.step-container').forEach(container => {
                     container.classList.remove('active');
                 });
@@ -182,16 +186,6 @@
                     console.error(`Step container with ID '${stepId}' not found`);
                 }
             };
-        }
-
-        document.addEventListener("DOMContentLoaded", async () => {
-            const sdk = new CybersourcePaymentSDK({
-                environment: 'test'
-            });
-
-            const productsGrid = document.getElementById("products-grid");
-            const successOutput = document.getElementById("success-output");
-            const errorOutput = document.getElementById("errors-output");
 
             const showError = (message) => {
                 errorOutput.textContent = message;
@@ -272,7 +266,7 @@
 
 
                     if (!document.getElementById('step-cart').classList.contains('active')) {
-                        sdk.showStep('step-cart');
+                        showStep('step-cart');
                     }
 
                 } catch (error) {
@@ -592,7 +586,7 @@
                         });
                     }
 
-                    sdk.showStep('step-payment');
+                    showStep('step-payment');
 
                 } catch (error) {
                     console.error("Error starting payment:", error);
