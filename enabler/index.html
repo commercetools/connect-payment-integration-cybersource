@@ -18,7 +18,6 @@
     </script>
     <script src="../dev-utils/session.js"></script>
     <script>
-        // Fallback getSessionId function if not defined in session.js
         if (typeof getSessionId !== 'function') {
             window.getSessionId = async function (cartId) {
                 console.log("Getting session ID for cart:", cartId);
@@ -103,175 +102,51 @@
                             <h2 class="text-2xl font-bold text-gray-900 mb-4">Payment</h2>
                             <div class="bg-white shadow-xl rounded-lg overflow-hidden">
                                 <div class="px-6 py-4">
-                                    <h3 class="text-xl font-semibold text-gray-900 mb-4">Billing Information</h3>
-                                    <div class="bg-gray-50 rounded-lg p-4 mb-4">
-                                        <form id="billingForm" class="space-y-3">
-                                            <div class="grid grid-cols-2 gap-3">
-                                                <div>
-                                                    <label for="firstName"
-                                                        class="block text-sm font-medium text-gray-700">First
-                                                        Name</label>
-                                                    <input type="text" id="firstName" name="firstName"
-                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                                </div>
-                                                <div>
-                                                    <label for="lastName"
-                                                        class="block text-sm font-medium text-gray-700">Last
-                                                        Name</label>
-                                                    <input type="text" id="lastName" name="lastName"
-                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                                </div>
+                                    <h3 class="text-xl font-semibold text-gray-900 mb-4">Secure Payment</h3>
+                                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
+                                        <div class="flex">
+                                            <div class="flex-shrink-0">
+                                                <svg class="h-5 w-5 text-blue-400" fill="currentColor"
+                                                    viewBox="0 0 20 20">
+                                                    <path fill-rule="evenodd"
+                                                        d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
+                                                        clip-rule="evenodd"></path>
+                                                </svg>
                                             </div>
-
-                                            <div>
-                                                <label for="email"
-                                                    class="block text-sm font-medium text-gray-700">Email</label>
-                                                <input type="email" id="email" name="email"
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                            </div>
-
-                                            <div>
-                                                <label for="phoneNumber"
-                                                    class="block text-sm font-medium text-gray-700">Phone Number</label>
-                                                <input type="tel" id="phoneNumber" name="phoneNumber"
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                            </div>
-
-                                            <div>
-                                                <label for="address1"
-                                                    class="block text-sm font-medium text-gray-700">Address Line
-                                                    1</label>
-                                                <input type="text" id="address1" name="address1"
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                            </div>
-
-                                            <div>
-                                                <label for="address2"
-                                                    class="block text-sm font-medium text-gray-700">Address Line 2
-                                                    (Optional)</label>
-                                                <input type="text" id="address2" name="address2"
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                            </div>
-
-                                            <div>
-                                                <label for="address3"
-                                                    class="block text-sm font-medium text-gray-700">Address Line 3
-                                                    (Optional)</label>
-                                                <input type="text" id="address3" name="address3"
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                            </div>
-
-                                            <div class="grid grid-cols-2 gap-3">
-                                                <div>
-                                                    <label for="locality"
-                                                        class="block text-sm font-medium text-gray-700">City</label>
-                                                    <input type="text" id="locality" name="locality"
-                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                                </div>
-                                                <div>
-                                                    <label for="administrativeArea"
-                                                        class="block text-sm font-medium text-gray-700">State/Province</label>
-                                                    <input type="text" id="administrativeArea" name="administrativeArea"
-                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                            <div class="ml-3">
+                                                <h3 class="text-sm font-medium text-blue-800">
+                                                    Enhanced Security Features
+                                                </h3>
+                                                <div class="mt-2 text-sm text-blue-700">
+                                                    <ul class="list-disc list-inside">
+                                                        <li>Card type is automatically detected and displayed</li>
+                                                        <li>Browser autocomplete is supported for faster checkout</li>
+                                                        <li>CVV field updates based on card type (CVV, CVC, CID, etc.)
+                                                        </li>
+                                                        <li>All card data is securely tokenized and never stored</li>
+                                                    </ul>
                                                 </div>
                                             </div>
-
-                                            <div class="grid grid-cols-2 gap-3">
-                                                <div>
-                                                    <label for="postalCode"
-                                                        class="block text-sm font-medium text-gray-700">Postal
-                                                        Code</label>
-                                                    <input type="text" id="postalCode" name="postalCode"
-                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                                </div>
-                                                <div>
-                                                    <label for="country"
-                                                        class="block text-sm font-medium text-gray-700">Country</label>
-                                                    <select id="country" name="country"
-                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                                        <option value="">Select Country</option>
-                                                        <option value="US">United States</option>
-                                                        <option value="CA">Canada</option>
-                                                        <option value="GB">United Kingdom</option>
-                                                        <option value="DE">Germany</option>
-                                                        <option value="FR">France</option>
-                                                        <option value="ES">Spain</option>
-                                                        <option value="IT">Italy</option>
-                                                        <option value="AU">Australia</option>
-                                                        <option value="JP">Japan</option>
-                                                    </select>
-                                                </div>
-                                            </div>
-
-                                            <h4 class="text-lg font-semibold text-gray-800 pt-4">Payment Details</h4>
-                                            <div>
-                                                <label for="cardholderName"
-                                                    class="block text-sm font-medium text-gray-700">Cardholder
-                                                    Name</label>
-                                                <input id="cardholderName"
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                                                    name="cardholderName" placeholder="Name on the card">
-                                            </div>
-                                            <div>
-                                                <label id="cardNumber-label"
-                                                    class="block text-sm font-medium text-gray-700">Card Number</label>
-                                                <div id="number-container"
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10 p-2 border">
-                                                </div>
-                                            </div>
-                                            <div class="grid grid-cols-2 gap-3">
-                                                <div>
-                                                    <label for="expMonth"
-                                                        class="block text-sm font-medium text-gray-700">Expiry
-                                                        month</label>
-                                                    <select id="expMonth"
-                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                                        <option>01</option>
-                                                        <option>02</option>
-                                                        <option>03</option>
-                                                        <option>04</option>
-                                                        <option>05</option>
-                                                        <option>06</option>
-                                                        <option>07</option>
-                                                        <option>08</option>
-                                                        <option>09</option>
-                                                        <option>10</option>
-                                                        <option>11</option>
-                                                        <option>12</option>
-                                                    </select>
-                                                </div>
-                                                <div>
-                                                    <label for="expYear"
-                                                        class="block text-sm font-medium text-gray-700">Expiry
-                                                        year</label>
-                                                    <select id="expYear"
-                                                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                                        <option>2025</option>
-                                                        <option>2026</option>
-                                                        <option>2027</option>
-                                                        <option>2028</option>
-                                                        <option>2029</option>
-                                                        <option>2030</option>
-                                                        <option>2031</option>
-                                                    </select>
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <label for="securityCode-container"
-                                                    class="block text-sm font-medium text-gray-700">Security
-                                                    Code</label>
-                                                <div id="securityCode-container"
-                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10 p-2 border">
-                                                </div>
-                                            </div>
-                                            <input type="hidden" id="flexresponse" name="flexresponse">
-                                        </form>
+                                        </div>
+                                    </div>
+                                    <div class="bg-gray-50 rounded-lg p-4 mb-4" id="billingForm">
+                                        <!-- Card component will be mounted here -->
                                     </div>
                                 </div>
                                 <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
                                     <button id="pay-button"
-                                        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                                        Pay Now
+                                        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition duration-150 ease-in-out">
+                                        <span class="flex items-center">
+                                            <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden"
+                                                id="pay-spinner" fill="none" viewBox="0 0 24 24">
+                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
+                                                    stroke-width="4"></circle>
+                                                <path class="opacity-75" fill="currentColor"
+                                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                                                </path>
+                                            </svg>
+                                            <span id="pay-button-text">Pay Now</span>
+                                        </span>
                                     </button>
                                 </div>
                             </div>
@@ -678,7 +553,10 @@
 
                     const cardBuilder = await enabler.createComponentBuilder('card');
                     const cardComponent = await cardBuilder.build({
-                        showPayButton: false
+                        showPayButton: false,
+                        amount: amount.toString(),
+                        currency: currency,
+                        country: country
                     });
 
                     const paymentContainer = document.getElementById('step-payment');
@@ -688,15 +566,28 @@
                     await cardComponent.mount('#billingForm');
 
                     const payButton = document.getElementById("pay-button");
+                    const payButtonText = document.getElementById("pay-button-text");
+                    const paySpinner = document.getElementById("pay-spinner");
+
                     if (!payButton.dataset.listener) {
                         payButton.dataset.listener = 'true';
                         payButton.addEventListener("click", async (e) => {
                             e.preventDefault();
+
+                            // Show loading state
+                            payButton.disabled = true;
+                            payButtonText.textContent = "Processing...";
+                            paySpinner.classList.remove("hidden");
+
                             try {
                                 await cardComponent.submit();
                             } catch (error) {
                                 console.error("Submit error:", error);
                                 showError("Payment submission failed. Please try again.");
+                            } finally {
+                                payButton.disabled = false;
+                                payButtonText.textContent = "Pay Now";
+                                paySpinner.classList.add("hidden");
                             }
                         });
                     }

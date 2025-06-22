@@ -12,8 +12,35 @@ interface FlexToken {
 	maskedPan?: string;
 }
 
+interface CardDetection {
+	card?: Array<{
+		name: string;
+		brandedName: string;
+		cybsCardType: string;
+		securityCode: {
+			name: string;
+			length: number;
+		};
+		valid: boolean;
+		couldBeValid: boolean;
+	}>;
+	empty: boolean;
+	valid: boolean;
+	couldBeValid: boolean;
+}
+
+interface AutocompleteData {
+	name?: string;
+	expirationMonth?: string;
+	expirationYear?: string;
+}
+
 interface FlexField {
 	load(selector: string): void;
+	on(
+		event: string,
+		callback: (data?: CardDetection | AutocompleteData) => void,
+	): void;
 }
 
 interface FlexMicroform {
@@ -78,20 +105,23 @@ export class Card extends BaseComponent {
               </label>
               <input type="text" id="cardholderName" name="cardholderName" required 
                      class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                     placeholder="Enter cardholder name">
+                     placeholder="Enter cardholder name" autocomplete="cc-name">
             </div>
             <div>
               <label for="number-container" class="block text-sm font-medium text-gray-700 mb-1">
                 Card Number *
               </label>
-              <div id="number-container" class="border border-gray-300 rounded-md px-3 py-2 min-h-[2.5rem] focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500"></div>
+              <div class="relative">
+                <div id="number-container" class="border border-gray-300 rounded-md px-3 py-2 min-h-[2.5rem] focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500"></div>
+                <div id="card-brand-icon" class="card-brand-icon hidden"></div>
+              </div>
             </div>
             <div class="grid grid-cols-3 gap-4">
               <div>
                 <label for="expMonth" class="block text-sm font-medium text-gray-700 mb-1">
                   Expiry Month *
                 </label>
-                <select id="expMonth" name="expMonth" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                <select id="expMonth" name="expMonth" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" autocomplete="cc-exp-month">
                   <option value="">Month</option>
                   <option value="01">01</option>
                   <option value="02">02</option>
@@ -111,7 +141,7 @@ export class Card extends BaseComponent {
                 <label for="expYear" class="block text-sm font-medium text-gray-700 mb-1">
                   Expiry Year *
                 </label>
-                <select id="expYear" name="expYear" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                <select id="expYear" name="expYear" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" autocomplete="cc-exp-year">
                   <option value="">Year</option>
                   <option value="2024">2024</option>
                   <option value="2025">2025</option>
@@ -127,7 +157,7 @@ export class Card extends BaseComponent {
                 </select>
               </div>
               <div>
-                <label for="securityCode-container" class="block text-sm font-medium text-gray-700 mb-1">
+                <label for="securityCode-container" id="security-code-label" class="block text-sm font-medium text-gray-700 mb-1 security-code-label">
                   CVV *
                 </label>
                 <div id="securityCode-container" class="border border-gray-300 rounded-md px-3 py-2 min-h-[2.5rem] focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500"></div>
@@ -209,10 +239,18 @@ export class Card extends BaseComponent {
 				color: "#495057",
 				"font-family": "system-ui, -apple-system, sans-serif",
 				"background-color": "transparent",
+				"line-height": "1.5",
+			},
+			"::placeholder": {
+				color: "#9ca3af",
+				opacity: "1",
 			},
 			":focus": {
 				color: "#2563eb",
 				outline: "none",
+			},
+			":hover": {
+				color: "#374151",
 			},
 			":disabled": {
 				cursor: "not-allowed",
@@ -231,9 +269,19 @@ export class Card extends BaseComponent {
 			this.microformInstance = flex.microform("card", { styles: myStyles });
 
 			const numberField = this.microformInstance.createField("number", {
-				placeholder: "Enter card number",
+				placeholder: "1234 5678 9012 3456",
 			});
 			numberField.load("#number-container");
+
+			// Add card detection event listener
+			numberField.on("change", (data) => {
+				this.handleCardDetection(data as CardDetection);
+			});
+
+			// Add autocomplete event listener
+			numberField.on("autocomplete", (data) => {
+				this.handleAutocomplete(data as AutocompleteData);
+			});
 
 			const securityCodeField = this.microformInstance.createField(
 				"securityCode",
@@ -243,7 +291,20 @@ export class Card extends BaseComponent {
 			);
 			securityCodeField.load("#securityCode-container");
 
-			console.log("Microform initialized successfully");
+			// Add focus/blur event listeners for better UX
+			numberField.on("focus", () => {
+				this.highlightSecurityCodeLabel(false);
+			});
+
+			securityCodeField.on("focus", () => {
+				this.highlightSecurityCodeLabel(true);
+			});
+
+			securityCodeField.on("blur", () => {
+				this.highlightSecurityCodeLabel(false);
+			});
+
+			console.log("Microform initialized successfully with event listeners");
 		} catch (error) {
 			console.error("Error setting up microform:", error);
 			this.showError("Failed to setup payment form.");
@@ -451,5 +512,100 @@ export class Card extends BaseComponent {
 
 	isAvailable() {
 		return Promise.resolve(true);
+	}
+
+	private handleCardDetection(data: CardDetection) {
+		const cardBrandIcon = document.querySelector("#card-brand-icon");
+		const securityCodeLabel = document.querySelector("#security-code-label");
+
+		if (!data || !data.card || data.card.length === 0) {
+			// No card detected or invalid
+			if (cardBrandIcon) {
+				cardBrandIcon.className = "card-brand-icon hidden";
+			}
+			if (securityCodeLabel) {
+				securityCodeLabel.textContent = "CVV *";
+			}
+			return;
+		}
+
+		// Get the first detected card type
+		const detectedCard = data.card[0];
+
+		// Update card brand icon
+		if (cardBrandIcon) {
+			const brandClass = this.mapCardBrandToClass(detectedCard.name);
+			cardBrandIcon.className = `card-brand-icon ${brandClass}`;
+		}
+
+		// Update security code label based on card type
+		if (securityCodeLabel) {
+			const securityCodeName = detectedCard.securityCode?.name || "CVV";
+			securityCodeLabel.textContent = `${securityCodeName} *`;
+		}
+
+		console.log("Card detected:", detectedCard.brandedName, detectedCard);
+	}
+
+	private handleAutocomplete(data: AutocompleteData) {
+		console.log("Autocomplete data received:", data);
+
+		// Update cardholder name if provided
+		if (data.name) {
+			const cardholderNameField = document.querySelector(
+				"#cardholderName",
+			) as HTMLInputElement;
+			if (cardholderNameField && !cardholderNameField.value) {
+				cardholderNameField.value = data.name;
+				console.log("Autocomplete: Updated cardholder name");
+			}
+		}
+
+		// Update expiration month if provided
+		if (data.expirationMonth) {
+			const expMonthField = document.querySelector(
+				"#expMonth",
+			) as HTMLSelectElement;
+			if (expMonthField && !expMonthField.value) {
+				const month = data.expirationMonth.padStart(2, "0");
+				expMonthField.value = month;
+				console.log("Autocomplete: Updated expiration month");
+			}
+		}
+
+		// Update expiration year if provided
+		if (data.expirationYear) {
+			const expYearField = document.querySelector(
+				"#expYear",
+			) as HTMLSelectElement;
+			if (expYearField && !expYearField.value) {
+				expYearField.value = data.expirationYear;
+				console.log("Autocomplete: Updated expiration year");
+			}
+		}
+	}
+
+	private mapCardBrandToClass(cardName: string): string {
+		const brandMap: Record<string, string> = {
+			visa: "visa",
+			mastercard: "mastercard",
+			"american express": "amex",
+			amex: "amex",
+			discover: "discover",
+			// Add more mappings as needed
+		};
+
+		return brandMap[cardName.toLowerCase()] || "";
+	}
+
+	private highlightSecurityCodeLabel(highlight: boolean) {
+		const securityCodeLabel = document.querySelector("#security-code-label");
+		if (securityCodeLabel) {
+			if (highlight) {
+				securityCodeLabel.classList.add("highlighted");
+			} else {
+				securityCodeLabel.classList.remove("highlighted");
+			}
+		}
 	}
 }
