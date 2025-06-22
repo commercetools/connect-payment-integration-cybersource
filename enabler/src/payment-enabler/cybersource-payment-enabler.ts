@@ -15,7 +15,7 @@ import { DropinEmbeddedBuilder } from "../dropin/dropin-embedded";
 
 declare global {
 	interface ImportMeta {
-		env: any;
+		env: Record<string, string>;
 	}
 }
 
@@ -27,14 +27,24 @@ export type BaseOptions = {
 	locale?: string;
 	authToken?: string;
 	onComplete: (result: PaymentResult) => void;
-	onError: (error?: any) => void;
+	onError: (error?: Error) => void;
 };
 
 export class CybersourcePaymentEnabler implements PaymentEnabler {
 	setupData: Promise<{
 		baseOptions: BaseOptions;
-		supportedComponents: Map<string, any>;
-		supportedDropins: Map<string, any>;
+		supportedComponents: Map<
+			string,
+			new (
+				baseOptions: BaseOptions,
+			) => PaymentComponentBuilder
+		>;
+		supportedDropins: Map<
+			string,
+			new (
+				baseOptions: BaseOptions,
+			) => PaymentDropinBuilder
+		>;
 	}>;
 
 	constructor(options: EnablerOptions) {
@@ -45,8 +55,18 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 		options: EnablerOptions,
 	): Promise<{
 		baseOptions: BaseOptions;
-		supportedComponents: Map<string, any>;
-		supportedDropins: Map<string, any>;
+		supportedComponents: Map<
+			string,
+			new (
+				baseOptions: BaseOptions,
+			) => PaymentComponentBuilder
+		>;
+		supportedDropins: Map<
+			string,
+			new (
+				baseOptions: BaseOptions,
+			) => PaymentDropinBuilder
+		>;
 	}> => {
 		// Fetch SDK config from processor
 		try {
@@ -56,7 +76,7 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 			};
 
 			if (options.authToken) {
-				headers["Authorization"] = `Bearer ${options.authToken}`;
+				headers.Authorization = `Bearer ${options.authToken}`;
 			}
 
 			const configResponse = await fetch(
@@ -121,21 +141,21 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 
 				// Create maps of only the supported components and dropins
 				const supportedComponents = new Map();
-				paymentComponents.components.forEach((component) => {
+				for (const component of paymentComponents.components) {
 					if (componentBuilders[component.type]) {
 						supportedComponents.set(
 							component.type,
 							componentBuilders[component.type],
 						);
 					}
-				});
+				}
 
 				const supportedDropins = new Map();
-				paymentComponents.dropins.forEach((dropin) => {
+				for (const dropin of paymentComponents.dropins) {
 					if (dropinBuilders[dropin.type]) {
 						supportedDropins.set(dropin.type, dropinBuilders[dropin.type]);
 					}
-				});
+				}
 
 				return {
 					baseOptions: {
@@ -231,27 +251,32 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 					error.message.includes("invalid_token")
 				) {
 					// Get the error details if available
-					let errorDetails: any = {};
+					let errorDetails: unknown = {};
 					try {
 						if (typeof error === "object" && error !== null) {
 							errorDetails = error;
 						} else if (
-							typeof (error as any).cause === "object" &&
-							(error as any).cause !== null
+							typeof (error as unknown) === "object" &&
+							error !== null &&
+							"cause" in (error as object) &&
+							typeof (error as { cause?: unknown }).cause === "object" &&
+							(error as { cause?: unknown }).cause !== null
 						) {
-							errorDetails = (error as any).cause;
+							errorDetails = (error as { cause?: unknown }).cause;
 						}
 					} catch (e) {
 						// Ignore parse errors
 					}
 
 					// Notify the user that their session has expired
-					baseOptions.onError({
+					const sessionError = new Error(
+						"Your session has expired. Please refresh the page and try again.",
+					);
+					Object.assign(sessionError, {
 						type: "session_expired",
-						message:
-							"Your session has expired. Please refresh the page and try again.",
 						details: errorDetails,
 					});
+					baseOptions.onError(sessionError);
 				}
 			}
 
