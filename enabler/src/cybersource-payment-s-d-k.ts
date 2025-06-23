@@ -31,8 +31,6 @@ export interface InitialCaptureContextRequest {
 export class CybersourcePaymentSDK {
     environment: string;
     authToken?: string;
-    private processorUrl: string;
-    private sessionId?: string;
 
     /**
      * Creates an instance of CybersourcePaymentSDK.
@@ -197,7 +195,7 @@ export class CybersourcePaymentSDK {
     async processPayment(
         processorUrl: string,
         sessionId: string,
-        transientToken: string,
+        transientToken: unknown, // TODO: it should be aligned with the type of payment data in card.ts
         billTo?: {
             firstName?: string;
             lastName?: string;
@@ -497,8 +495,7 @@ export class CybersourcePaymentSDK {
             throw new Error('Amount must be greater than 0');
         }
 
-        this.processorUrl = processorUrl;
-        this.sessionId = sessionId;
+       
 
         try {
             const request: InitialCaptureContextRequest = {
