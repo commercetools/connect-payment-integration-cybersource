@@ -267,3 +267,15 @@ export type CybersourcePaymentResponse = {
     reasonCode?: string;
   };
 };
+
+export enum PaymentOutcome {
+  AUTHORIZED = 'Authorized',
+  REJECTED = 'Rejected',
+}
+
+export enum PaymentMethodType {
+  CARD = 'Card',
+  INVOICE = 'Invoice',
+  PURCHASE_ORDER = 'PurchaseOrder',
+
+}
