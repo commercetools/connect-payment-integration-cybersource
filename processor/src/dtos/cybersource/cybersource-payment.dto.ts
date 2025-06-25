@@ -644,3 +644,15 @@ export type PaymentRoutesOptions = {
 	sessionHeaderAuthHook: SessionHeaderAuthenticationHook;
 	sessionQueryParamAuthHook: SessionQueryParamAuthenticationHook;
 };
+
+export enum PaymentOutcome {
+  AUTHORIZED = 'Authorized',
+  REJECTED = 'Rejected',
+}
+
+export enum PaymentMethodType {
+  CARD = 'Card',
+  INVOICE = 'Invoice',
+  PURCHASE_ORDER = 'PurchaseOrder',
+
+}
