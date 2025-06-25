@@ -1,11 +1,11 @@
 export interface CybersourcePaymentSDKOptions {
 	environment: string;
 	authToken?: string;
+	processorUrl?: string;
+	sessionId?: string;
 }
 
 export interface CybersourcePayment {
-	processorUrl: string;
-	sessionId: string;
 	transientToken: string;
 	captureContentToken: string;
 	billTo?: {
@@ -36,8 +36,6 @@ export interface CybersourcePayment {
 }
 
 export interface InitialCaptureContextRequest {
-	processorUrl: string;
-	sessionId: string;
 	totalAmount: string;
 	currency: string;
 	country: string;
@@ -59,8 +57,8 @@ export interface InitialCaptureContextRequest {
 export class CybersourcePaymentSDK {
 	environment: string;
 	authToken?: string;
-	// private processorUrl: string;
-	// private sessionId?: string;
+	private processorUrl?: string;
+	private sessionId?: string;
 
 	/**
 	 * Creates an instance of CybersourcePaymentSDK.
@@ -69,13 +67,18 @@ export class CybersourcePaymentSDK {
 	constructor(options: CybersourcePaymentSDKOptions) {
 		this.environment = options.environment;
 		this.authToken = options.authToken;
+		this.processorUrl = options.processorUrl;
+		this.sessionId = options.sessionId;
 	}
 
 	/**
 	 * Initializes the SDK with the specified options.
 	 * @param opts - The options for initializing the SDK.
 	 */
-	init(_opts: unknown) {}
+	init(opts: { processorUrl: string; sessionId: string }) {
+		this.processorUrl = opts.processorUrl;
+		this.sessionId = opts.sessionId;
+	}
 
 	/**
 	 * Set authorization token
@@ -87,26 +90,26 @@ export class CybersourcePaymentSDK {
 
 	/**
 	 * Retrieve supported payment components from the processor
-	 * @param processorUrl The URL to the processor API
-	 * @param sessionId The session ID for authentication
 	 * @param authToken Optional token to override the instance token
 	 */
-	async getSupportedPaymentComponents(
-		processorUrl: string,
-		sessionId: string,
-		authToken?: string,
-	): Promise<{
+	async getSupportedPaymentComponents(authToken?: string): Promise<{
 		dropins: Array<{ type: string }>;
 		components: Array<{ type: string; subtypes?: string[] }>;
 	}> {
+		if (!this.processorUrl || !this.sessionId) {
+			throw new Error(
+				"SDK not initialized. Call init() first with processorUrl and sessionId.",
+			);
+		}
+
 		try {
-			const headers = this.getHeaders(sessionId);
+			const headers = this.getHeaders(this.sessionId);
 			if (authToken) {
 				headers.Authorization = `Bearer ${authToken}`;
 			}
 
 			const response = await fetch(
-				`${processorUrl}/operations/payment-components`,
+				`${this.processorUrl}/operations/payment-components`,
 				{
 					method: "GET",
 					headers,
@@ -132,14 +135,10 @@ export class CybersourcePaymentSDK {
 
 	/**
 	 * Create a payment session with Cybersource
-	 * @param processorUrl The URL to the processor API
-	 * @param sessionId The session ID for authentication
 	 * @param returnUrl The return URL after payment completion
 	 * @param authToken Optional token to override the instance token
 	 */
 	async createSession(
-		processorUrl: string,
-		sessionId: string,
 		returnUrl?: string,
 		authToken?: string,
 	): Promise<{
@@ -149,13 +148,19 @@ export class CybersourcePaymentSDK {
 		};
 		paymentReference: string;
 	}> {
+		if (!this.processorUrl || !this.sessionId) {
+			throw new Error(
+				"SDK not initialized. Call init() first with processorUrl and sessionId.",
+			);
+		}
+
 		try {
-			const headers = this.getHeaders(sessionId);
+			const headers = this.getHeaders(this.sessionId);
 			if (authToken) {
 				headers.Authorization = `Bearer ${authToken}`;
 			}
 
-			const response = await fetch(`${processorUrl}/operations/sessions`, {
+			const response = await fetch(`${this.processorUrl}/operations/sessions`, {
 				method: "POST",
 				headers,
 				body: JSON.stringify({
@@ -246,22 +251,22 @@ export class CybersourcePaymentSDK {
 
 	/**
 	 * Check if the session is active
-	 * @param processorUrl The URL to the processor API
-	 * @param sessionId The session ID to check
 	 * @param authToken Optional token to override the instance token
 	 */
-	async isSessionActive(
-		processorUrl: string,
-		sessionId: string,
-		authToken?: string,
-	): Promise<boolean> {
+	async isSessionActive(authToken?: string): Promise<boolean> {
+		if (!this.processorUrl || !this.sessionId) {
+			throw new Error(
+				"SDK not initialized. Call init() first with processorUrl and sessionId.",
+			);
+		}
+
 		try {
-			const headers = this.getHeaders(sessionId);
+			const headers = this.getHeaders(this.sessionId);
 			if (authToken) {
 				headers.Authorization = `Bearer ${authToken}`;
 			}
 
-			const response = await fetch(`${processorUrl}/operations/config`, {
+			const response = await fetch(`${this.processorUrl}/operations/config`, {
 				method: "GET",
 				headers,
 			});
@@ -282,8 +287,14 @@ export class CybersourcePaymentSDK {
 		clientLibraryIntegrity: string;
 		captureContext: string;
 	}> {
+		if (!this.processorUrl || !this.sessionId) {
+			throw new Error(
+				"SDK not initialized. Call init() first with processorUrl and sessionId.",
+			);
+		}
+
 		try {
-			const headers = this.getHeaders(request.sessionId);
+			const headers = this.getHeaders(this.sessionId);
 			headers["Content-Type"] = "application/json";
 
 			const captureContextRequest = {
@@ -292,7 +303,7 @@ export class CybersourcePaymentSDK {
 				country: request.country,
 			};
 
-			const response = await fetch(`${request.processorUrl}/capture_context`, {
+			const response = await fetch(`${this.processorUrl}/capture_context`, {
 				method: "POST",
 				headers,
 				body: JSON.stringify(captureContextRequest),
@@ -325,16 +336,16 @@ export class CybersourcePaymentSDK {
 	}
 
 	async actionProcessPayment(paymentDetails: CybersourcePayment) {
+		if (!this.processorUrl || !this.sessionId) {
+			throw new Error(
+				"SDK not initialized. Call init() first with processorUrl and sessionId.",
+			);
+		}
+
 		try {
-			const {
-				transientToken,
-				captureContentToken,
-				sessionId,
-				processorUrl,
-				billTo,
-				shipTo,
-			} = paymentDetails;
-			const headers = this.getHeaders(sessionId);
+			const { transientToken, captureContentToken, billTo, shipTo } =
+				paymentDetails;
+			const headers = this.getHeaders(this.sessionId);
 
 			const requestBody: {
 				transientToken: string;
@@ -356,7 +367,7 @@ export class CybersourcePaymentSDK {
 				requestBody.shipTo = shipTo;
 			}
 
-			const response = await fetch(`${processorUrl}/authorize`, {
+			const response = await fetch(`${this.processorUrl}/authorize`, {
 				method: "POST",
 				headers,
 				body: JSON.stringify(requestBody),

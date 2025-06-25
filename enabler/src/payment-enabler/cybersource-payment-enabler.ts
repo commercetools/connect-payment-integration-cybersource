@@ -156,9 +156,13 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 		const { baseOptions } = await this.setupData;
 
 		try {
+			// Initialize the SDK with the current session data
+			baseOptions.sdk.init({
+				processorUrl: baseOptions.processorUrl,
+				sessionId: baseOptions.sessionId,
+			});
+
 			return await baseOptions.sdk.createSession(
-				baseOptions.processorUrl,
-				baseOptions.sessionId,
 				returnUrl,
 				baseOptions.authToken,
 			);

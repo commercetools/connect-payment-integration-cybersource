@@ -172,8 +172,6 @@ export class Card extends BaseComponent {
 	private async initializeMicroform() {
 		try {
 			const captureContextData = await this.sdk.getCaptureContext({
-				processorUrl: this.processorUrl,
-				sessionId: this.sessionId,
 				totalAmount: this.getAmount(),
 				currency: this.getCurrency(),
 				country: this.getCountry(),
@@ -326,10 +324,7 @@ export class Card extends BaseComponent {
 			?.value;
 
 		try {
-			const isActiveSession = await this.sdk.isSessionActive?.(
-				this.processorUrl,
-				this.sessionId,
-			);
+			const isActiveSession = await this.sdk.isSessionActive?.();
 
 			if (isActiveSession === false) {
 				this.onError?.({
@@ -419,8 +414,6 @@ export class Card extends BaseComponent {
 						console.log("Collected shipping info:", shipTo);
 
 						const paymentDetails: CybersourcePayment = {
-							processorUrl: this.processorUrl,
-							sessionId: this.sessionId,
 							transientToken: token,
 							captureContentToken: token,
 						};

@@ -39,6 +39,12 @@ export abstract class BaseComponent implements PaymentComponent {
 		this.onComplete = baseOptions.onComplete;
 		this.onError = baseOptions.onError;
 		this.componentOptions = componentOptions;
+
+		// Initialize the SDK with processorUrl and sessionId
+		this.sdk.init({
+			processorUrl: this.processorUrl,
+			sessionId: this.sessionId,
+		});
 	}
 
 	abstract submit(): void;
