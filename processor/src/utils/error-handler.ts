@@ -10,6 +10,131 @@ export interface ErrorClassification {
 }
 
 /**
+ * Complete list of required fields for Cybersource Authorization and TMS Token creation
+ */
+const CYBERSOURCE_REQUIRED_FIELDS = [
+	// Amount details
+	"orderInformation.amountDetails.currency",
+	"orderInformation.amountDetails.totalAmount",
+	
+	// Bill To information
+	"orderInformation.billTo.address1",
+	"orderInformation.billTo.administrativeArea", 
+	"orderInformation.billTo.country",
+	"orderInformation.billTo.email",
+	"orderInformation.billTo.firstName",
+	"orderInformation.billTo.lastName",
+	"orderInformation.billTo.locality",
+	"orderInformation.billTo.postalCode",
+	
+	// Ship To information
+	"orderInformation.shipTo.address1",
+	"orderInformation.shipTo.administrativeArea",
+	"orderInformation.shipTo.country", 
+	"orderInformation.shipTo.firstName",
+	"orderInformation.shipTo.lastName",
+	"orderInformation.shipTo.locality",
+	"orderInformation.shipTo.postalCode",
+	
+	// Processing information
+	"processingInformation.actionList",
+	"processingInformation.actionTokenTypes",
+	
+	// Token information
+	"tokenInformation.transientTokenJwt"
+] as const;
+
+/**
+ * Maps field names to user-friendly display names
+ */
+const FIELD_DISPLAY_NAMES: Record<string, string> = {
+	"orderInformation.amountDetails.currency": "currency",
+	"orderInformation.amountDetails.totalAmount": "total amount",
+	"orderInformation.billTo.address1": "billing address",
+	"orderInformation.billTo.administrativeArea": "billing state/province",
+	"orderInformation.billTo.country": "billing country",
+	"orderInformation.billTo.email": "email address",
+	"orderInformation.billTo.firstName": "first name",
+	"orderInformation.billTo.lastName": "last name", 
+	"orderInformation.billTo.locality": "billing city",
+	"orderInformation.billTo.postalCode": "billing postal code",
+	"orderInformation.shipTo.address1": "shipping address",
+	"orderInformation.shipTo.administrativeArea": "shipping state/province",
+	"orderInformation.shipTo.country": "shipping country",
+	"orderInformation.shipTo.firstName": "shipping first name",
+	"orderInformation.shipTo.lastName": "shipping last name",
+	"orderInformation.shipTo.locality": "shipping city", 
+	"orderInformation.shipTo.postalCode": "shipping postal code",
+	"processingInformation.actionList": "processing action",
+	"processingInformation.actionTokenTypes": "token type",
+	"tokenInformation.transientTokenJwt": "payment token"
+};
+
+/**
+ * Extracts missing field names from error messages
+ */
+function extractMissingFields(errorMessage: string): string[] {
+	const fields: string[] = [];
+
+	try {
+		// Try to parse structured error data (JSON-like field references)
+		if (errorMessage.includes('"field":')) {
+			const fieldMatches = errorMessage.match(/"field":\s*"([^"]+)"/g);
+			if (fieldMatches) {
+				for (const match of fieldMatches) {
+					const fieldMatch = match.match(/"field":\s*"([^"]+)"/);
+					if (fieldMatch?.[1]) {
+						const fullFieldName = fieldMatch[1];
+						// Use display name if available, otherwise clean up the field name
+						const displayName = FIELD_DISPLAY_NAMES[fullFieldName] || 
+							fullFieldName
+								.replace(/^orderInformation\.billTo\./, "")
+								.replace(/^orderInformation\.shipTo\./, "") 
+								.replace(/^orderInformation\.amountDetails\./, "")
+								.replace(/^orderInformation\./, "")
+								.replace(/^processingInformation\./, "")
+								.replace(/^tokenInformation\./, "")
+								.replace(/([A-Z])/g, " $1")
+								.toLowerCase()
+								.trim();
+						
+						if (displayName && !fields.includes(displayName)) {
+							fields.push(displayName);
+						}
+					}
+				}
+			}
+		}
+
+		// Enhanced fallback: check against the complete required fields list
+		if (fields.length === 0) {
+			const errorLower = errorMessage.toLowerCase();
+			
+			for (const requiredField of CYBERSOURCE_REQUIRED_FIELDS) {
+				const displayName = FIELD_DISPLAY_NAMES[requiredField];
+				const fieldParts = requiredField.split('.');
+				const shortFieldName = fieldParts[fieldParts.length - 1];
+				
+				// Check if the error message mentions this field by any name
+				if (
+					errorLower.includes(requiredField.toLowerCase()) ||
+					errorLower.includes(shortFieldName.toLowerCase()) ||
+					(displayName && errorLower.includes(displayName.toLowerCase()))
+				) {
+					if (displayName && !fields.includes(displayName)) {
+						fields.push(displayName);
+					}
+				}
+			}
+		}
+	} catch (e) {
+		// If parsing fails, return empty array and let the original message show
+	}
+
+	return fields;
+}
+
+/**
  * Classifies errors based on their characteristics and returns appropriate HTTP response details
  */
 export function classifyError(error: unknown): ErrorClassification {
@@ -30,8 +155,35 @@ export function classifyError(error: unknown): ErrorClassification {
 		errorMessage.includes("validation failed") ||
 		errorMessage.includes("is required") ||
 		errorMessage.includes("required for field") ||
-		errorName.includes("validation")
+		errorMessage.includes("missing one or more fields") ||
+		errorMessage.includes("missing_field") ||
+		errorMessage.includes("invalid_request") ||
+		errorName.includes("validation") ||
+		(errorName.includes("cybersource") &&
+			(errorMessage.includes("missing") ||
+				errorMessage.includes("invalid_request") ||
+				errorMessage.includes("declined")))
 	) {
+		// For field validation errors, extract missing fields and provide specific details
+		const isFieldError =
+			errorMessage.includes("missing one or more fields") ||
+			errorMessage.includes("missing_field") ||
+			errorMessage.includes("required for field");
+
+		if (isFieldError) {
+			// Extract missing fields from the error message and details
+			const missingFields = extractMissingFields(error.message);
+			const fieldsList =
+				missingFields.length > 0 ? missingFields.join(", ") : "required fields";
+
+			return {
+				statusCode: 400,
+				error: "Payment Validation Error",
+				message: `Missing required fields: ${fieldsList}. Please provide all required billing information.`,
+				isClientError: true,
+			};
+		}
+
 		return {
 			statusCode: 400,
 			error: "Bad Request",
@@ -106,13 +258,16 @@ export function classifyError(error: unknown): ErrorClassification {
 		};
 	}
 
-	// External service errors (502)
 	if (
-		errorMessage.includes("cybersource") ||
+		(errorMessage.includes("cybersource") &&
+			(errorMessage.includes("connection") ||
+				errorMessage.includes("timeout") ||
+				errorMessage.includes("network"))) ||
 		errorMessage.includes("payment processor") ||
 		errorMessage.includes("external service") ||
-		errorName.includes("cybersource") ||
-		errorName.includes("external")
+		(errorName.includes("external") &&
+			!errorMessage.includes("missing") &&
+			!errorMessage.includes("invalid_request"))
 	) {
 		return {
 			statusCode: 502,

@@ -49,6 +49,8 @@ import {
 } from "../libs/fastify/context/context";
 import type { FastifyReply } from "fastify";
 import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
+import { PaymentAmount } from "@commercetools/connect-payments-sdk/dist/commercetools/types/payment.type";
+import { app } from "../server/app";
 
 export type CybersourcePaymentServiceOptions = {
 	ctCartService: CommercetoolsCartService;
@@ -275,7 +277,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			appLogger.info(
 				{
 					statusCode: response.statusCode,
-					data: response.data,
 				},
 				"Capture Context Response",
 			);
@@ -657,16 +658,38 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 	async authorizeCybersourcePayment(
 		transientTokenJwt: string,
-		amountDetails: CaptureContextAmountDetailsSchemaType,
+		ctCart: Cart,
+		amountPlanned: PaymentAmount,
 	): Promise<CybersourceTransactionDTO> {
+		appLogger.info({ ctCart }, "Authorizing Cybersource payment");
 		const body = {
 			clientReferenceInformation: {
 				code: "TC50171_3",
 			},
 			orderInformation: {
 				amountDetails: {
-					totalAmount: (amountDetails.totalAmount / 100).toFixed(2),
-					currency: amountDetails.currency,
+					totalAmount: (amountPlanned.centAmount / 100).toFixed(2),
+					currency: amountPlanned.currencyCode,
+				},
+				billTo: {
+					firstName: ctCart.billingAddress?.firstName,
+					lastName: ctCart.billingAddress?.lastName,
+					address1: ctCart.billingAddress?.streetName,
+					locality: ctCart.billingAddress?.city,
+					administrativeArea: ctCart.billingAddress?.state,
+					postalCode: ctCart.billingAddress?.postalCode,
+					country: ctCart.billingAddress?.country,
+					email: ctCart.billingAddress?.email,
+					phoneNumber: ctCart.billingAddress?.phone,
+				},
+				shipTo: {
+					firstName: ctCart.shippingAddress?.firstName,
+					lastName: ctCart.shippingAddress?.lastName,
+					address1: ctCart.shippingAddress?.streetName,
+					locality: ctCart.shippingAddress?.city,
+					administrativeArea: ctCart.shippingAddress?.state,
+					postalCode: ctCart.shippingAddress?.postalCode,
+					country: ctCart.shippingAddress?.country,
 				},
 			},
 			tokenInformation: {
@@ -698,22 +721,14 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				id: cartId,
 			});
 
-			console.log("CART", ctCart);
-
 			const amountPlanned = await this.ctCartService.getPaymentAmount({
 				cart: ctCart,
 			});
 
-			const amountDetails: CaptureContextAmountDetailsSchemaType = {
-				totalAmount: amountPlanned.centAmount,
-				currency: amountPlanned.currencyCode,
-				country: ctCart.country,
-				billTo: ctCart.billingAddress,
-			};
-
 			const authorization = await this.authorizeCybersourcePayment(
 				transientToken,
-				amountDetails,
+				ctCart,
+				amountPlanned,
 			);
 
 			const state = this.convertCybersourceStatusToTransactionState(

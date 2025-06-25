@@ -50,15 +50,7 @@ export async function cybersourcePaymentRoutes(
 
 				return reply.status(200).send(result);
 			} catch (error) {
-				appLogger.error(
-					{ error: error instanceof Error ? error.message : "Unknown error" },
-					"Failed to process payment details",
-				);
-				const errorResponse: ErrorResponseDTO = {
-					error: "Internal Server Error",
-					message: "Failed to process payment details",
-				};
-				return reply.status(500).send(errorResponse);
+				return handleRouteError(error, reply, "processing payment details");
 			}
 		},
 	);
@@ -97,13 +89,16 @@ export async function cybersourcePaymentRoutes(
 
 				return reply.status(200).send({ received: true });
 			} catch (error) {
+				// Log the error using our centralized classification but return 200
+				// to prevent Cybersource from retrying
 				appLogger.error(
-					{ error: error instanceof Error ? error.message : "Unknown error" },
+					{
+						error: error instanceof Error ? error.message : "Unknown error",
+						context: "processing webhook notification",
+					},
 					"Failed to process webhook notification",
 				);
 
-				// We return 200 even for errors to prevent Cybersource from retrying
-				// But we log the error for monitoring
 				return reply.status(200).send({ received: true });
 			}
 		},
