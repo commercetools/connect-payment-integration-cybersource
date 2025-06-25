@@ -13,6 +13,7 @@ import {
 import { appLogger } from "../payment-sdk";
 
 import { Type } from "@sinclair/typebox";
+import type { Payment } from "@commercetools/connect-payments-sdk";
 
 export async function cybersourcePaymentRoutes(
 	fastify: FastifyInstance,

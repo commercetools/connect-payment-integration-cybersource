@@ -17,8 +17,6 @@ import type {
 	RefundPaymentRequest,
 	StatusResponse,
 } from "./types/operation.type";
-
-import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
 import {
 	type PaymentIntentResponseSchemaDTO,
 	PaymentModificationStatus,
@@ -50,6 +48,7 @@ import {
 	getPaymentInterfaceFromContext,
 } from "../libs/fastify/context/context";
 import type { FastifyReply } from "fastify";
+import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
 
 export type CybersourcePaymentServiceOptions = {
 	ctCartService: CommercetoolsCartService;
@@ -130,7 +129,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				{ error: error instanceof Error ? error.message : "Unknown error" },
 				"Failed to fetch payment options",
 			);
-			//TODO:: Add real error handling
+
 			throw new Error("Unable to fetch payment options from Cybersource");
 		}
 	}
@@ -276,7 +275,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			appLogger.info(
 				{
 					statusCode: response.statusCode,
-					headers: response.headers,
 					data: response.data,
 				},
 				"Capture Context Response",
@@ -417,39 +415,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		return handler.body;
 	}
 
-	public async getSupportedPaymentComponents(): Promise<SupportedPaymentComponentsSchemaDTO> {
-		try {
-			return {
-				// Support for embedded dropin
-				dropins: [
-					{
-						type: "embedded",
-					},
-				],
-				// Support for card payments and digital wallets
-				components: [
-					{
-						type: "card",
-					},
-					{
-						type: "digital-wallet",
-						subtypes: ["apple-pay", "google-pay"],
-					},
-					{
-						type: "alternative",
-						subtypes: ["klarna", "paypal"],
-					},
-				],
-			};
-		} catch (error) {
-			appLogger.error(
-				{ error: error instanceof Error ? error.message : "Unknown error" },
-				"Failed to fetch payment components",
-			);
-			throw new Error("Failed to fetch payment components");
-		}
-	}
-
 	public async capturePayment(
 		request: CapturePaymentRequest,
 	): Promise<PaymentProviderModificationResponse> {
@@ -487,19 +452,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				"Capturing payment",
 			);
 
-			const url = `/pts/v2/payments/${interactionId}/captures`;
-
-			appLogger.info(
-				{
-					url,
-					captureRequest,
-				},
-				"Sending capture request to Cybersource",
-			);
-
 			const response =
 				await this.cybersourceClient.post<CybersourcePaymentResponse>(
-					url,
+					`/pts/v2/payments/${interactionId}/captures`,
 					captureRequest,
 				);
 
@@ -560,18 +515,17 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				},
 			};
 
-			const url = `/pts/v2/payments/${payment.interfaceId}/voids`;
-
 			appLogger.info(
 				{
-					url,
 					voidRequest,
 				},
 				"Sending void request to Cybersource",
 			);
 
 			const response =
-				await this.cybersourceClient.post<CybersourcePaymentResponse>(url);
+				await this.cybersourceClient.post<CybersourcePaymentResponse>(
+					`/pts/v2/payments/${payment.interfaceId}/voids`,
+				);
 
 			appLogger.info(
 				{
@@ -631,11 +585,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				},
 			};
 
-			const url = `/pts/v2/payments/${payment.interfaceId}/refunds`;
-
 			appLogger.info(
 				{
-					url,
 					refundRequest,
 				},
 				"Sending refund request to Cybersource",
@@ -643,7 +594,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const response =
 				await this.cybersourceClient.post<CybersourcePaymentResponse>(
-					url,
+					`/pts/v2/payments/${payment.interfaceId}/refunds`,
 					refundRequest,
 				);
 
@@ -706,6 +657,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 	async authorizeCybersourcePayment(
 		transientTokenJwt: string,
+		amountDetails: CaptureContextAmountDetailsSchemaType,
 	): Promise<CybersourceTransactionDTO> {
 		const body = {
 			clientReferenceInformation: {
@@ -713,21 +665,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			},
 			orderInformation: {
 				amountDetails: {
-					totalAmount: "102.21",
-					currency: "USD",
-				},
-				billTo: {
-					firstName: "RTS",
-					lastName: "VDP",
-					address1: "201 S. Division St.",
-					locality: "Ann Arbor",
-					administrativeArea: "MI",
-					postalCode: "48104-2201",
-					country: "US",
-					district: "MI",
-					buildingNumber: "123",
-					email: "test@cybs.com",
-					phoneNumber: "999999999",
+					totalAmount: (amountDetails.totalAmount / 100).toFixed(2),
+					currency: amountDetails.currency,
 				},
 			},
 			tokenInformation: {
@@ -746,8 +685,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 	async createCommercetoolsPayment(transientToken: string): Promise<Payment> {
 		try {
-			const cybersourceTransaction =
-				this.verifyCybersourceToken(transientToken);
+			this.verifyCybersourceToken(transientToken);
 			const cartId = getCartIdFromContext();
 
 			if (!cartId) {
@@ -756,20 +694,29 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				throw error;
 			}
 
-			const transaction =
-				await this.authorizeCybersourcePayment(transientToken);
-
 			const ctCart = await this.ctCartService.getCart({
 				id: cartId,
 			});
 
-			const state = this.convertCybersourceStatusToTransactionState(
-				transaction.status,
-			);
-
 			const amountPlanned = await this.ctCartService.getPaymentAmount({
 				cart: ctCart,
 			});
+
+			const amountDetails: CaptureContextAmountDetailsSchemaType = {
+				totalAmount: amountPlanned.centAmount,
+				currency: amountPlanned.currencyCode,
+				country: ctCart.country,
+				billTo: ctCart.billingAddress,
+			};
+
+			const authorization = await this.authorizeCybersourcePayment(
+				transientToken,
+				amountDetails,
+			);
+
+			const state = this.convertCybersourceStatusToTransactionState(
+				authorization.status,
+			);
 
 			const ctPayment = await this.ctPaymentService.createPayment({
 				amountPlanned,
@@ -787,7 +734,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 						type: "Authorization",
 						amount: amountPlanned,
 						state: state,
-						interactionId: transaction.id,
+						interactionId: authorization.id,
 					},
 				],
 				...(!ctCart.customerId &&
@@ -1306,6 +1253,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			return "Success";
 		}
 		return "Initial";
+	}
+
+	getSupportedPaymentComponents(): Promise<SupportedPaymentComponentsSchemaDTO> {
+		throw new Error("Method not implemented.");
 	}
 
 	/**
