@@ -56,7 +56,7 @@ export class CybersourceClient {
 		this.cybersourceSecretKey = config.cybersourceSecretKey;
 
 		this.baseURL =
-			config.environment === "production"
+			config.environment.toLowerCase() === "production"
 				? "https://api.cybersource.com"
 				: "https://apitest.cybersource.com";
 
