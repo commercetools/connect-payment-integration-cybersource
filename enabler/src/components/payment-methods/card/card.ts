@@ -231,7 +231,6 @@ export class Card extends BaseComponent {
 				"font-size": "1rem",
 				color: "#495057",
 				"font-family": "system-ui, -apple-system, sans-serif",
-				"background-color": "transparent",
 				"line-height": "1.5",
 			},
 			"::placeholder": {
@@ -240,7 +239,6 @@ export class Card extends BaseComponent {
 			},
 			":focus": {
 				color: "#2563eb",
-				outline: "none",
 			},
 			":hover": {
 				color: "#374151",
