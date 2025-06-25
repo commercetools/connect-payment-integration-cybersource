@@ -186,7 +186,6 @@ export class Card extends BaseComponent {
 
 			this.setupMicroform();
 		} catch (error) {
-			console.error("Error initializing microform:", error);
 			this.showError("Failed to initialize payment form. Please try again.");
 		}
 	}
@@ -294,17 +293,13 @@ export class Card extends BaseComponent {
 			securityCodeField.on("blur", () => {
 				this.highlightSecurityCodeLabel(false);
 			});
-
-			console.log("Microform initialized successfully with event listeners");
 		} catch (error) {
-			console.error("Error setting up microform:", error);
 			this.showError("Failed to setup payment form.");
 		}
 	}
 
 	async submit() {
 		if (!this.microformInstance) {
-			console.error("Microform instance not found");
 			this.showError(
 				"Payment form not initialized. Please refresh and try again.",
 			);
@@ -313,7 +308,6 @@ export class Card extends BaseComponent {
 
 		const validationErrors = this.validateForm();
 		if (validationErrors.length > 0) {
-			console.error("Validation errors:", validationErrors);
 			this.showError(validationErrors.join(" "));
 			return;
 		}
@@ -337,7 +331,6 @@ export class Card extends BaseComponent {
 
 			await this.createTokenAndProcessPayment(expMonth, expYear);
 		} catch (error) {
-			console.error("Unexpected error during payment:", error);
 			this.onError?.({
 				message: "An unexpected error occurred. Please try again.",
 			});
@@ -381,7 +374,6 @@ export class Card extends BaseComponent {
 				options,
 				async (err: Error | null, token: string | null) => {
 					if (err) {
-						console.error("Token creation error:", err);
 						this.showError(
 							err.message || "Failed to process payment information.",
 						);
@@ -404,34 +396,24 @@ export class Card extends BaseComponent {
 							flexResponseElement.value = JSON.stringify(token);
 						}
 
-						console.log("Token created successfully:", token);
-
-						// Collect billing and shipping information from the test form
 						const billTo = this.collectBillingInfo();
 						const shipTo = this.collectShippingInfo();
-
-						console.log("Collected billing info:", billTo);
-						console.log("Collected shipping info:", shipTo);
 
 						const paymentDetails: CybersourcePayment = {
 							transientToken: token,
 							captureContentToken: token,
 						};
 
-						// Add billing info if provided
 						if (billTo && Object.keys(billTo).length > 0) {
 							paymentDetails.billTo = billTo;
 						}
 
-						// Add shipping info if provided
 						if (shipTo && Object.keys(shipTo).length > 0) {
 							paymentDetails.shipTo = shipTo;
 						}
 
 						const response =
 							await this.sdk.actionProcessPayment(paymentDetails);
-
-						console.log("Payment processed successfully:", response);
 
 						if (response?.paymentReference) {
 							this.onComplete?.({
@@ -444,7 +426,6 @@ export class Card extends BaseComponent {
 
 						resolve();
 					} catch (processError) {
-						console.error("Payment processing error:", processError);
 						this.onError?.({
 							message: "Payment processing failed. Please try again.",
 						});
@@ -466,26 +447,22 @@ export class Card extends BaseComponent {
 		if (this.componentOptions && "amount" in this.componentOptions) {
 			return this.componentOptions.amount as string;
 		}
-		return "100.00"; // Fallback default
+		return "100.00";
 	}
 
 	private getCurrency(): string {
 		if (this.componentOptions && "currency" in this.componentOptions) {
 			return this.componentOptions.currency as string;
 		}
-		return "USD"; // Fallback default
 	}
 
 	private getCountry(): string {
 		if (this.componentOptions && "country" in this.componentOptions) {
 			return this.componentOptions.country as string;
 		}
-		return "US";
 	}
 
-	showValidation() {
-		console.log("Validation handled by CyberSource SDK");
-	}
+	showValidation() {}
 
 	isValid() {
 		return true;
@@ -530,20 +507,15 @@ export class Card extends BaseComponent {
 			const securityCodeName = detectedCard.securityCode?.name || "CVV";
 			securityCodeLabel.textContent = `${securityCodeName} *`;
 		}
-
-		console.log("Card detected:", detectedCard.brandedName, detectedCard);
 	}
 
 	private handleAutocomplete(data: AutocompleteData) {
-		console.log("Autocomplete data received:", data);
-
 		if (data.name) {
 			const cardholderNameField = document.querySelector(
 				"#cardholderName",
 			) as HTMLInputElement;
 			if (cardholderNameField && !cardholderNameField.value) {
 				cardholderNameField.value = data.name;
-				console.log("Autocomplete: Updated cardholder name");
 			}
 		}
 
@@ -554,7 +526,6 @@ export class Card extends BaseComponent {
 			if (expMonthField && !expMonthField.value) {
 				const month = data.expirationMonth.padStart(2, "0");
 				expMonthField.value = month;
-				console.log("Autocomplete: Updated expiration month");
 			}
 		}
 
@@ -564,7 +535,6 @@ export class Card extends BaseComponent {
 			) as HTMLSelectElement;
 			if (expYearField && !expYearField.value) {
 				expYearField.value = data.expirationYear;
-				console.log("Autocomplete: Updated expiration year");
 			}
 		}
 	}
