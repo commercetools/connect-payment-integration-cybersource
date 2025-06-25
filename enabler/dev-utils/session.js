@@ -6,7 +6,7 @@ const fetchAdminToken = async () => {
   myHeaders.append('Authorization', `Basic ${btoa(`${__VITE_CTP_CLIENT_ID__}:${__VITE_CTP_CLIENT_SECRET__}`)}`);
   myHeaders.append('Content-Type', 'application/x-www-form-urlencoded');
 
-  var urlencoded = new URLSearchParams();
+  const urlencoded = new URLSearchParams();
   urlencoded.append('grant_type', 'client_credentials');
   //urlencoded.append('scope', __VITE_ADMIN_SCOPE__);
 
@@ -25,13 +25,9 @@ const fetchAdminToken = async () => {
       message: `Error ${response.status} while fetching token`,
     });
     return;
-  } else {
-    console.log({
-      title: 'Token fetched',
-      message: `Token fetched: ${token.access_token}`,
-    });
   }
-  console.log("Token fetched:", token)
+
+  
   return token.access_token;
 }
 
@@ -40,7 +36,7 @@ const getSessionId = async(cartId) => {
 
   const sessionMetadata = {
     processorUrl: __VITE_PROCESSOR_URL__,
-    allowedPaymentMethods: ["card", "invoice", "purchaseorder"], // add here your allowed methods for development purposes
+    allowedPaymentMethods: ["card"], 
   };
 
   const url = `${__VITE_CTP_SESSION_URL__}/${projectKey}/sessions`
