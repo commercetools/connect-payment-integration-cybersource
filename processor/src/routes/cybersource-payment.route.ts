@@ -11,6 +11,7 @@ import {
 	ProcessPaymentResponseSchema,
 } from "../dtos/cybersource/cybersource-payment.dto";
 import { appLogger } from "../payment-sdk";
+import { handleRouteError } from "../utils/error-handler";
 
 import { Type } from "@sinclair/typebox";
 import type { Payment } from "@commercetools/connect-payments-sdk";
@@ -262,25 +263,11 @@ export async function cybersourcePaymentRoutes(
 					);
 				return reply.status(200).send({ captureContext });
 			} catch (error) {
-				appLogger.error(
-					{ error: error instanceof Error ? error.message : "Unknown error" },
-					"Error getting capture context",
+				return handleRouteError(
+					error,
+					reply,
+					"getting unified capture context",
 				);
-
-				if (
-					error instanceof Error &&
-					error.message.includes("validation failed")
-				) {
-					return reply.status(400).send({
-						error: "Bad Request",
-						message: error.message,
-					});
-				}
-
-				return reply.status(500).send({
-					error: "Internal Server Error",
-					message: "Failed to get capture context",
-				});
 			}
 		},
 	);
@@ -320,25 +307,7 @@ export async function cybersourcePaymentRoutes(
 					);
 				return reply.status(200).send({ captureContext });
 			} catch (error) {
-				appLogger.error(
-					{ error: error instanceof Error ? error.message : "Unknown error" },
-					"Error getting capture context",
-				);
-
-				if (
-					error instanceof Error &&
-					error.message.includes("validation failed")
-				) {
-					return reply.status(400).send({
-						error: "Bad Request",
-						message: error.message,
-					});
-				}
-
-				return reply.status(500).send({
-					error: "Internal Server Error",
-					message: "Failed to get capture context",
-				});
+				return handleRouteError(error, reply, "getting capture context");
 			}
 		},
 	);
@@ -367,25 +336,7 @@ export async function cybersourcePaymentRoutes(
 
 				return reply.status(200).send({ payment });
 			} catch (error) {
-				appLogger.error(
-					{ error: error instanceof Error ? error.message : "Unknown error" },
-					"Error processing payment",
-				);
-
-				if (
-					error instanceof Error &&
-					error.message.includes("validation failed")
-				) {
-					return reply.status(400).send({
-						error: "Bad Request",
-						message: error.message,
-					});
-				}
-
-				return reply.status(500).send({
-					error: "Internal Server Error",
-					message: "Failed to process payment",
-				});
+				return handleRouteError(error, reply, "processing payment");
 			}
 		},
 	);
@@ -422,25 +373,11 @@ export async function cybersourcePaymentRoutes(
 
 				return reply.status(200).send({ payment });
 			} catch (error) {
-				appLogger.error(
-					{ error: error instanceof Error ? error.message : "Unknown error" },
-					"Error processing payment",
+				return handleRouteError(
+					error,
+					reply,
+					"processing payment authorization",
 				);
-
-				if (
-					error instanceof Error &&
-					error.message.includes("validation failed")
-				) {
-					return reply.status(400).send({
-						error: "Bad Request",
-						message: error.message,
-					});
-				}
-
-				return reply.status(500).send({
-					error: "Internal Server Error",
-					message: "Failed to process payment",
-				});
 			}
 		},
 	);
@@ -476,14 +413,7 @@ export async function cybersourcePaymentRoutes(
 				}
 				return reply.status(200).send(transaction);
 			} catch (error) {
-				appLogger.error(
-					{ error: error instanceof Error ? error.message : "Unknown error" },
-					"Failed to fetch transaction",
-				);
-				return reply.status(500).send({
-					error: "Internal Server Error",
-					message: "Failed to fetch transaction",
-				});
+				return handleRouteError(error, reply, "fetching transaction");
 			}
 		},
 	);

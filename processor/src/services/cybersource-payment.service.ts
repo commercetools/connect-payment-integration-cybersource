@@ -698,6 +698,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				id: cartId,
 			});
 
+			console.log("CART", ctCart);
+
 			const amountPlanned = await this.ctCartService.getPaymentAmount({
 				cart: ctCart,
 			});
@@ -757,7 +759,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				{ error: error instanceof Error ? error.message : "Unknown error" },
 				"Failed to create commercetools payment",
 			);
-			throw new Error("Unable to create commercetools payment");
+			// Preserve the original error message instead of throwing a generic one
+			throw error;
 		}
 	}
 
