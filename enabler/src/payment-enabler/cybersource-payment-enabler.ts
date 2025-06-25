@@ -68,7 +68,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 			) => PaymentDropinBuilder
 		>;
 	}> => {
-		// Fetch SDK config from processor
 		try {
 			const headers: Record<string, string> = {
 				"Content-Type": "application/json",
@@ -101,85 +100,57 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 
 			const sdk = new CybersourcePaymentSDK(sdkOptions);
 
-			try {
-				const paymentComponents = await sdk.getSupportedPaymentComponents(
-					options.processorUrl,
-					options.sessionId,
-				);
+			// Define all available component builders
+			const componentBuilders = {
+				card: CardBuilder,
+				invoice: InvoiceBuilder,
+				purchaseorder: PurchaseOrderBuilder,
 
-				const componentBuilders = {
-					card: CardBuilder,
-					invoice: InvoiceBuilder,
-					purchaseorder: PurchaseOrderBuilder,
+				googlepay: CardBuilder,
+				applepay: CardBuilder,
+				visacheckout: CardBuilder,
+				paypal: CardBuilder,
+				banktransfer: CardBuilder,
+				klarna: CardBuilder,
+				ach: CardBuilder,
+				echeck: CardBuilder,
+				eft: CardBuilder,
+				ideal: CardBuilder,
+				sofort: CardBuilder,
+				wechatpay: CardBuilder,
+				alipay: CardBuilder,
+			};
 
-					googlepay: CardBuilder,
-					applepay: CardBuilder,
-					visacheckout: CardBuilder,
-					paypal: CardBuilder,
-					banktransfer: CardBuilder,
-					klarna: CardBuilder,
-					ach: CardBuilder,
-					echeck: CardBuilder,
-					eft: CardBuilder,
-					ideal: CardBuilder,
-					sofort: CardBuilder,
-					wechatpay: CardBuilder,
-					alipay: CardBuilder,
-				};
+			// Map of supported dropin types to their builder classes
+			const dropinBuilders = {
+				embedded: DropinEmbeddedBuilder,
+				// hpp: DropinHppBuilder,
+			};
 
-				// Map of supported dropin types to their builder classes
-				const dropinBuilders = {
-					embedded: DropinEmbeddedBuilder,
-					// hpp: DropinHppBuilder,
-				};
-
-				// Create maps of only the supported components and dropins
-				const supportedComponents = new Map();
-				for (const component of paymentComponents.components) {
-					if (componentBuilders[component.type]) {
-						supportedComponents.set(
-							component.type,
-							componentBuilders[component.type],
-						);
-					}
-				}
-
-				const supportedDropins = new Map();
-				for (const dropin of paymentComponents.dropins) {
-					if (dropinBuilders[dropin.type]) {
-						supportedDropins.set(dropin.type, dropinBuilders[dropin.type]);
-					}
-				}
-
-				return {
-					baseOptions: {
-						sdk,
-						processorUrl: options.processorUrl,
-						sessionId: options.sessionId,
-						environment: sdkOptions.environment,
-						authToken: options.authToken,
-						onComplete: options.onComplete || (() => {}),
-						onError: options.onError || (() => {}),
-					},
-					supportedComponents,
-					supportedDropins,
-				};
-			} catch (error) {
-				console.error("Error fetching payment components:", error);
-				return {
-					baseOptions: {
-						sdk,
-						processorUrl: options.processorUrl,
-						sessionId: options.sessionId,
-						environment: sdkOptions.environment,
-						authToken: options.authToken,
-						onComplete: options.onComplete || (() => {}),
-						onError: options.onError || (() => {}),
-					},
-					supportedComponents: new Map([["card", CardBuilder]]),
-					supportedDropins: new Map([["embedded", DropinEmbeddedBuilder]]),
-				};
+			// Create maps of supported components and dropins (using all available)
+			const supportedComponents = new Map();
+			for (const [type, builder] of Object.entries(componentBuilders)) {
+				supportedComponents.set(type, builder);
 			}
+
+			const supportedDropins = new Map();
+			for (const [type, builder] of Object.entries(dropinBuilders)) {
+				supportedDropins.set(type, builder);
+			}
+
+			return {
+				baseOptions: {
+					sdk,
+					processorUrl: options.processorUrl,
+					sessionId: options.sessionId,
+					environment: sdkOptions.environment,
+					authToken: options.authToken,
+					onComplete: options.onComplete || (() => {}),
+					onError: options.onError || (() => {}),
+				},
+				supportedComponents,
+				supportedDropins,
+			};
 		} catch (error) {
 			console.error("Error fetching config:", error);
 			const sdkOptions = {

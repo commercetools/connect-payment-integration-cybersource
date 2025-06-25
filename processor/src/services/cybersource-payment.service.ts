@@ -31,6 +31,7 @@ import type {
 	CybersourceTransactionResponseDTO,
 	ErrorResponseDTO,
 	PaymentResponseDTO,
+	ProcessPaymentRequestDTO,
 } from "../dtos/cybersource/cybersource-payment.dto";
 
 import AbstractPaymentService from "./abstract-payment.service";
@@ -49,8 +50,7 @@ import {
 } from "../libs/fastify/context/context";
 import type { FastifyReply } from "fastify";
 import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
-import { PaymentAmount } from "@commercetools/connect-payments-sdk/dist/commercetools/types/payment.type";
-import { app } from "../server/app";
+import type { PaymentAmount } from "@commercetools/connect-payments-sdk/dist/commercetools/types/payment.type";
 
 export type CybersourcePaymentServiceOptions = {
 	ctCartService: CommercetoolsCartService;
@@ -660,8 +660,38 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		transientTokenJwt: string,
 		ctCart: Cart,
 		amountPlanned: PaymentAmount,
+		billToOverride?: ProcessPaymentRequestDTO["billTo"],
+		shipToOverride?: ProcessPaymentRequestDTO["shipTo"],
 	): Promise<CybersourceTransactionDTO> {
 		appLogger.info({ ctCart }, "Authorizing Cybersource payment");
+
+		appLogger.info(
+			{ billToOverride, shipToOverride },
+			"Using provided billing and shipping information",
+		);
+
+		const billTo = billToOverride || {
+			firstName: ctCart.billingAddress?.firstName,
+			lastName: ctCart.billingAddress?.lastName,
+			address1: ctCart.billingAddress?.streetName,
+			locality: ctCart.billingAddress?.city,
+			administrativeArea: ctCart.billingAddress?.state,
+			postalCode: ctCart.billingAddress?.postalCode,
+			country: ctCart.billingAddress?.country,
+			email: ctCart.billingAddress?.email,
+			phoneNumber: ctCart.billingAddress?.phone,
+		};
+
+		const shipTo = shipToOverride || {
+			firstName: ctCart.shippingAddress?.firstName,
+			lastName: ctCart.shippingAddress?.lastName,
+			address1: ctCart.shippingAddress?.streetName,
+			locality: ctCart.shippingAddress?.city,
+			administrativeArea: ctCart.shippingAddress?.state,
+			postalCode: ctCart.shippingAddress?.postalCode,
+			country: ctCart.shippingAddress?.country,
+		};
+
 		const body = {
 			clientReferenceInformation: {
 				code: "TC50171_3",
@@ -671,26 +701,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 					totalAmount: (amountPlanned.centAmount / 100).toFixed(2),
 					currency: amountPlanned.currencyCode,
 				},
-				billTo: {
-					firstName: ctCart.billingAddress?.firstName,
-					lastName: ctCart.billingAddress?.lastName,
-					address1: ctCart.billingAddress?.streetName,
-					locality: ctCart.billingAddress?.city,
-					administrativeArea: ctCart.billingAddress?.state,
-					postalCode: ctCart.billingAddress?.postalCode,
-					country: ctCart.billingAddress?.country,
-					email: ctCart.billingAddress?.email,
-					phoneNumber: ctCart.billingAddress?.phone,
-				},
-				shipTo: {
-					firstName: ctCart.shippingAddress?.firstName,
-					lastName: ctCart.shippingAddress?.lastName,
-					address1: ctCart.shippingAddress?.streetName,
-					locality: ctCart.shippingAddress?.city,
-					administrativeArea: ctCart.shippingAddress?.state,
-					postalCode: ctCart.shippingAddress?.postalCode,
-					country: ctCart.shippingAddress?.country,
-				},
+				billTo,
+				shipTo,
 			},
 			tokenInformation: {
 				transientTokenJwt,
@@ -706,7 +718,11 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		return response.data;
 	}
 
-	async createCommercetoolsPayment(transientToken: string): Promise<Payment> {
+	async createCommercetoolsPayment(
+		transientToken: string,
+		billTo?: ProcessPaymentRequestDTO["billTo"],
+		shipTo?: ProcessPaymentRequestDTO["shipTo"],
+	): Promise<Payment> {
 		try {
 			this.verifyCybersourceToken(transientToken);
 			const cartId = getCartIdFromContext();
@@ -729,6 +745,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				transientToken,
 				ctCart,
 				amountPlanned,
+				billTo,
+				shipTo,
 			);
 
 			const state = this.convertCybersourceStatusToTransactionState(

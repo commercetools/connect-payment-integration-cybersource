@@ -1,16 +1,12 @@
-import type {
-	ComponentOptions,
-	PaymentComponent,
-	PaymentComponentBuilder,
+import {
+	type ComponentOptions,
+	type PaymentComponent,
+	type PaymentComponentBuilder,
+	PaymentMethod,
 } from "../../../payment-enabler/payment-enabler";
-import { PaymentMethod } from "../../../payment-enabler/payment-enabler";
 import { BaseComponent } from "../../base";
 import type { BaseOptions } from "../../../payment-enabler/cybersource-payment-enabler.ts";
-
-interface FlexToken {
-	token: string;
-	maskedPan?: string;
-}
+import type { CybersourcePayment } from "../../../cybersource-payment-s-d-k.ts";
 
 interface CardDetection {
 	card?: Array<{
@@ -415,12 +411,32 @@ export class Card extends BaseComponent {
 
 						console.log("Token created successfully:", token);
 
-						const response = await this.sdk.actionProcessPayment({
+						// Collect billing and shipping information from the test form
+						const billTo = this.collectBillingInfo();
+						const shipTo = this.collectShippingInfo();
+
+						console.log("Collected billing info:", billTo);
+						console.log("Collected shipping info:", shipTo);
+
+						const paymentDetails: CybersourcePayment = {
 							processorUrl: this.processorUrl,
 							sessionId: this.sessionId,
 							transientToken: token,
 							captureContentToken: token,
-						});
+						};
+
+						// Add billing info if provided
+						if (billTo && Object.keys(billTo).length > 0) {
+							paymentDetails.billTo = billTo;
+						}
+
+						// Add shipping info if provided
+						if (shipTo && Object.keys(shipTo).length > 0) {
+							paymentDetails.shipTo = shipTo;
+						}
+
+						const response =
+							await this.sdk.actionProcessPayment(paymentDetails);
 
 						console.log("Payment processed successfully:", response);
 
@@ -581,5 +597,66 @@ export class Card extends BaseComponent {
 				securityCodeLabel.classList.remove("highlighted");
 			}
 		}
+	}
+
+	/**
+	 * Collect billing information from the test form
+	 */
+	private collectBillingInfo(): Record<string, string> {
+		const billTo: Record<string, string> = {};
+
+		const billingFields = [
+			"firstName",
+			"lastName",
+			"address1",
+			"address2",
+			"locality",
+			"administrativeArea",
+			"postalCode",
+			"country",
+			"phoneNumber",
+			"email",
+		];
+
+		for (const field of billingFields) {
+			const element = document.getElementById(`billTo_${field}`) as
+				| HTMLInputElement
+				| HTMLSelectElement;
+			if (element?.value?.trim()) {
+				billTo[field] = element.value.trim();
+			}
+		}
+
+		return billTo;
+	}
+
+	/**
+	 * Collect shipping information from the test form
+	 */
+	private collectShippingInfo(): Record<string, string> {
+		const shipTo: Record<string, string> = {};
+
+		const shippingFields = [
+			"firstName",
+			"lastName",
+			"address1",
+			"address2",
+			"locality",
+			"administrativeArea",
+			"postalCode",
+			"country",
+			"phoneNumber",
+		];
+
+		for (const field of shippingFields) {
+			const element = document.getElementById(`shipTo_${field}`) as
+				| HTMLInputElement
+				| HTMLSelectElement;
+			if (element?.value?.trim()) {
+				shipTo[field] = element.value.trim();
+			}
+		}
+
+		return shipTo;
 	}
 }

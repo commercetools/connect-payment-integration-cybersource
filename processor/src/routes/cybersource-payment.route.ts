@@ -358,12 +358,16 @@ export async function cybersourcePaymentRoutes(
 					{
 						transientToken: "***",
 						captureContentToken: "***",
+						hasBillTo: !!request.body.billTo,
+						hasShipTo: !!request.body.shipTo,
 					},
 					"Processing payment request",
 				);
 
 				const payment = await opts.paymentService.createCommercetoolsPayment(
 					request.body.captureContentToken,
+					request.body.billTo,
+					request.body.shipTo,
 				);
 
 				return reply.status(200).send({ payment });

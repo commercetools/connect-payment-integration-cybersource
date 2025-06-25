@@ -11,6 +11,31 @@ export interface CybersourcePayment {
 	sessionId: string;
 	transientToken: string;
 	captureContentToken: string;
+	billTo?: {
+		firstName?: string;
+		lastName?: string;
+		address1?: string;
+		address2?: string;
+		address3?: string;
+		locality?: string; // city
+		administrativeArea?: string; // state/province
+		postalCode?: string;
+		country?: string;
+		phoneNumber?: string;
+		email?: string;
+	};
+	shipTo?: {
+		firstName?: string;
+		lastName?: string;
+		address1?: string;
+		address2?: string;
+		address3?: string;
+		locality?: string; // city
+		administrativeArea?: string; // state/province
+		postalCode?: string;
+		country?: string;
+		phoneNumber?: string;
+	};
 }
 
 export interface InitialCaptureContextRequest {
@@ -54,7 +79,7 @@ export class CybersourcePaymentSDK {
 	 * Initializes the SDK with the specified options.
 	 * @param opts - The options for initializing the SDK.
 	 */
-	init(opts: any) {
+	init(opts: unknown) {
 		console.log("CybersourcePaymentSDK init", opts);
 	}
 
@@ -106,7 +131,7 @@ export class CybersourcePaymentSDK {
 			return await response.json();
 		} catch (error) {
 			console.error("Error fetching payment components:", error);
-			// Return default components if fetch fails
+
 			return {
 				dropins: [{ type: "embedded" }],
 				components: [{ type: "card" }],
@@ -156,10 +181,29 @@ export class CybersourcePaymentSDK {
 			if (response.status === 401) {
 				const responseData = await response.json();
 
-				const error = new Error(responseData.message || "Session expired");
-				(error as any).status = 401;
-				(error as any).expiredAt = responseData.expiredAt;
-				(error as any).details = responseData;
+				class SessionExpiredError extends Error {
+					status: number;
+					expiredAt?: string;
+					details: unknown;
+					constructor(
+						message: string,
+						status: number,
+						expiredAt?: string,
+						details?: unknown,
+					) {
+						super(message);
+						this.status = status;
+						this.expiredAt = expiredAt;
+						this.details = details;
+					}
+				}
+
+				const error = new SessionExpiredError(
+					responseData.message || "Session expired",
+					401,
+					responseData.expiredAt,
+					responseData,
+				);
 
 				console.error("Session expired:", responseData);
 				throw error;
@@ -167,9 +211,20 @@ export class CybersourcePaymentSDK {
 
 			if (response.status === 404) {
 				const responseData = await response.json();
-				const error = new Error(responseData.message || "Cart not found");
-				(error as any).status = 404;
-				(error as any).details = responseData;
+				class NotFoundError extends Error {
+					status: number;
+					details: unknown;
+					constructor(message: string, status: number, details?: unknown) {
+						super(message);
+						this.status = status;
+						this.details = details;
+					}
+				}
+				const error = new NotFoundError(
+					responseData.message || "Cart not found",
+					404,
+					responseData,
+				);
 
 				console.error("Cart not found:", responseData);
 				throw error;
@@ -189,7 +244,13 @@ export class CybersourcePaymentSDK {
 				);
 			}
 
-			let jsonResponse;
+			let jsonResponse: {
+				sessionData: {
+					id: string;
+					context: string;
+				};
+				paymentReference: string;
+			};
 			try {
 				jsonResponse = JSON.parse(responseText);
 			} catch (e) {
@@ -635,19 +696,40 @@ export class CybersourcePaymentSDK {
 
 	async actionProcessPayment(paymentDetails: CybersourcePayment) {
 		try {
-			const { transientToken, captureContentToken, sessionId, processorUrl } =
-				paymentDetails;
+			const {
+				transientToken,
+				captureContentToken,
+				sessionId,
+				processorUrl,
+				billTo,
+				shipTo,
+			} = paymentDetails;
 			const headers = this.getHeaders(sessionId);
 
-			console.log("Processing payment with details:", paymentDetails);
+			const requestBody: {
+				transientToken: string;
+				captureContentToken: string;
+				billTo?: typeof billTo;
+				shipTo?: typeof shipTo;
+			} = {
+				transientToken,
+				captureContentToken,
+			};
+
+			// Add billing information if provided
+			if (billTo) {
+				requestBody.billTo = billTo;
+			}
+
+			// Add shipping information if provided
+			if (shipTo) {
+				requestBody.shipTo = shipTo;
+			}
 
 			const response = await fetch(`${processorUrl}/authorize`, {
 				method: "POST",
 				headers,
-				body: JSON.stringify({
-					transientToken,
-					captureContentToken,
-				}),
+				body: JSON.stringify(requestBody),
 			});
 
 			if (!response.ok) {

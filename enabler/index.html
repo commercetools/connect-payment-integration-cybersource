@@ -105,6 +105,236 @@
 
 
 
+                                    <!-- Test Billing & Shipping Information Form -->
+                                    <div class="mb-6 p-4 border border-yellow-300 bg-yellow-50 rounded-lg">
+                                        <h3 class="text-lg font-semibold text-yellow-800 mb-3">
+                                            ⚠️ Test Only: Billing & Shipping Information
+                                        </h3>
+                                        <p class="text-sm text-yellow-700 mb-4">
+                                            This section is for testing purposes only. Fill out the fields below to test
+                                            error handling for missing required fields.
+                                        </p>
+
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <!-- Billing Information -->
+                                            <div class="space-y-3">
+                                                <h4 class="font-medium text-gray-900">Billing Information</h4>
+
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <div>
+                                                        <label for="billTo_firstName"
+                                                            class="block text-sm font-medium text-gray-700">First Name
+                                                            *</label>
+                                                        <input type="text" id="billTo_firstName" name="billTo_firstName"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                            placeholder="John">
+                                                    </div>
+                                                    <div>
+                                                        <label for="billTo_lastName"
+                                                            class="block text-sm font-medium text-gray-700">Last Name
+                                                            *</label>
+                                                        <input type="text" id="billTo_lastName" name="billTo_lastName"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                            placeholder="Doe">
+                                                    </div>
+                                                </div>
+
+                                                <div>
+                                                    <label for="billTo_address1"
+                                                        class="block text-sm font-medium text-gray-700">Address Line 1
+                                                        *</label>
+                                                    <input type="text" id="billTo_address1" name="billTo_address1"
+                                                        class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                        placeholder="123 Main St">
+                                                </div>
+
+                                                <div>
+                                                    <label for="billTo_address2"
+                                                        class="block text-sm font-medium text-gray-700">Address Line
+                                                        2</label>
+                                                    <input type="text" id="billTo_address2" name="billTo_address2"
+                                                        class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                        placeholder="Apt 4B">
+                                                </div>
+
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <div>
+                                                        <label for="billTo_locality"
+                                                            class="block text-sm font-medium text-gray-700">City
+                                                            *</label>
+                                                        <input type="text" id="billTo_locality" name="billTo_locality"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                            placeholder="New York">
+                                                    </div>
+                                                    <div>
+                                                        <label for="billTo_administrativeArea"
+                                                            class="block text-sm font-medium text-gray-700">State
+                                                            *</label>
+                                                        <input type="text" id="billTo_administrativeArea"
+                                                            name="billTo_administrativeArea"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                            placeholder="NY">
+                                                    </div>
+                                                </div>
+
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <div>
+                                                        <label for="billTo_postalCode"
+                                                            class="block text-sm font-medium text-gray-700">ZIP Code
+                                                            *</label>
+                                                        <input type="text" id="billTo_postalCode"
+                                                            name="billTo_postalCode"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                            placeholder="10001">
+                                                    </div>
+                                                    <div>
+                                                        <label for="billTo_country"
+                                                            class="block text-sm font-medium text-gray-700">Country
+                                                            *</label>
+                                                        <select id="billTo_country" name="billTo_country"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                                            <option value="">Select Country</option>
+                                                            <option value="US" selected>United States</option>
+                                                            <option value="CA">Canada</option>
+                                                            <option value="GB">United Kingdom</option>
+                                                            <option value="DE">Germany</option>
+                                                            <option value="FR">France</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                                <div>
+                                                    <label for="billTo_email"
+                                                        class="block text-sm font-medium text-gray-700">Email *</label>
+                                                    <input type="email" id="billTo_email" name="billTo_email"
+                                                        class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                        placeholder="john.doe@example.com">
+                                                </div>
+
+                                                <div>
+                                                    <label for="billTo_phoneNumber"
+                                                        class="block text-sm font-medium text-gray-700">Phone</label>
+                                                    <input type="tel" id="billTo_phoneNumber" name="billTo_phoneNumber"
+                                                        class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                        placeholder="+1-555-123-4567">
+                                                </div>
+                                            </div>
+
+                                            <!-- Shipping Information -->
+                                            <div class="space-y-3">
+                                                <div class="flex items-center justify-between">
+                                                    <h4 class="font-medium text-gray-900">Shipping Information</h4>
+                                                    <label class="flex items-center">
+                                                        <input type="checkbox" id="sameAsBilling"
+                                                            class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                                        <span class="ml-2 text-sm text-gray-600">Same as billing</span>
+                                                    </label>
+                                                </div>
+
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <div>
+                                                        <label for="shipTo_firstName"
+                                                            class="block text-sm font-medium text-gray-700">First
+                                                            Name</label>
+                                                        <input type="text" id="shipTo_firstName" name="shipTo_firstName"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                            placeholder="John">
+                                                    </div>
+                                                    <div>
+                                                        <label for="shipTo_lastName"
+                                                            class="block text-sm font-medium text-gray-700">Last
+                                                            Name</label>
+                                                        <input type="text" id="shipTo_lastName" name="shipTo_lastName"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                            placeholder="Doe">
+                                                    </div>
+                                                </div>
+
+                                                <div>
+                                                    <label for="shipTo_address1"
+                                                        class="block text-sm font-medium text-gray-700">Address Line
+                                                        1</label>
+                                                    <input type="text" id="shipTo_address1" name="shipTo_address1"
+                                                        class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                        placeholder="123 Main St">
+                                                </div>
+
+                                                <div>
+                                                    <label for="shipTo_address2"
+                                                        class="block text-sm font-medium text-gray-700">Address Line
+                                                        2</label>
+                                                    <input type="text" id="shipTo_address2" name="shipTo_address2"
+                                                        class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                        placeholder="Apt 4B">
+                                                </div>
+
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <div>
+                                                        <label for="shipTo_locality"
+                                                            class="block text-sm font-medium text-gray-700">City</label>
+                                                        <input type="text" id="shipTo_locality" name="shipTo_locality"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                            placeholder="New York">
+                                                    </div>
+                                                    <div>
+                                                        <label for="shipTo_administrativeArea"
+                                                            class="block text-sm font-medium text-gray-700">State</label>
+                                                        <input type="text" id="shipTo_administrativeArea"
+                                                            name="shipTo_administrativeArea"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                            placeholder="NY">
+                                                    </div>
+                                                </div>
+
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <div>
+                                                        <label for="shipTo_postalCode"
+                                                            class="block text-sm font-medium text-gray-700">ZIP
+                                                            Code</label>
+                                                        <input type="text" id="shipTo_postalCode"
+                                                            name="shipTo_postalCode"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                            placeholder="10001">
+                                                    </div>
+                                                    <div>
+                                                        <label for="shipTo_country"
+                                                            class="block text-sm font-medium text-gray-700">Country</label>
+                                                        <select id="shipTo_country" name="shipTo_country"
+                                                            class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                                            <option value="">Select Country</option>
+                                                            <option value="US" selected>United States</option>
+                                                            <option value="CA">Canada</option>
+                                                            <option value="GB">United Kingdom</option>
+                                                            <option value="DE">Germany</option>
+                                                            <option value="FR">France</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                                <div>
+                                                    <label for="shipTo_phoneNumber"
+                                                        class="block text-sm font-medium text-gray-700">Phone</label>
+                                                    <input type="tel" id="shipTo_phoneNumber" name="shipTo_phoneNumber"
+                                                        class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                        placeholder="+1-555-123-4567">
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-md">
+                                            <h5 class="text-sm font-medium text-blue-800 mb-2">Testing Instructions:
+                                            </h5>
+                                            <ul class="text-xs text-blue-700 space-y-1">
+                                                <li>• Leave required fields (*) empty to test validation error handling
+                                                </li>
+                                                <li>• Fill all fields to test successful payment processing</li>
+                                                <li>• Use "Same as billing" checkbox to auto-fill shipping information
+                                                </li>
+                                                <li>• Check browser console for detailed error messages</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+
                                     <div class="bg-gray-50 rounded-lg p-4 mb-4" id="billingForm">
                                     </div>
                                 </div>
@@ -533,6 +763,47 @@
                     billingForm.innerHTML = '';
 
                     await cardComponent.mount('#billingForm');
+
+                    // Add functionality for "Same as billing" checkbox
+                    const sameAsBillingCheckbox = document.getElementById('sameAsBilling');
+                    if (sameAsBillingCheckbox) {
+                        sameAsBillingCheckbox.addEventListener('change', function () {
+                            const isChecked = this.checked;
+                            const billingFields = ['firstName', 'lastName', 'address1', 'address2', 'locality', 'administrativeArea', 'postalCode', 'country', 'phoneNumber'];
+
+                            billingFields.forEach(field => {
+                                const billingInput = document.getElementById(`billTo_${field}`);
+                                const shippingInput = document.getElementById(`shipTo_${field}`);
+
+                                if (billingInput && shippingInput) {
+                                    if (isChecked) {
+                                        shippingInput.value = billingInput.value;
+                                        shippingInput.disabled = true;
+                                        shippingInput.classList.add('bg-gray-100');
+                                    } else {
+                                        shippingInput.disabled = false;
+                                        shippingInput.classList.remove('bg-gray-100');
+                                    }
+                                }
+                            });
+                        });
+
+                        // Also update shipping fields when billing fields change (if checkbox is checked)
+                        const billingFields = ['firstName', 'lastName', 'address1', 'address2', 'locality', 'administrativeArea', 'postalCode', 'country', 'phoneNumber'];
+                        billingFields.forEach(field => {
+                            const billingInput = document.getElementById(`billTo_${field}`);
+                            if (billingInput) {
+                                billingInput.addEventListener('input', function () {
+                                    if (sameAsBillingCheckbox.checked) {
+                                        const shippingInput = document.getElementById(`shipTo_${field}`);
+                                        if (shippingInput) {
+                                            shippingInput.value = this.value;
+                                        }
+                                    }
+                                });
+                            }
+                        });
+                    }
 
                     const payButton = document.getElementById("pay-button");
                     const payButtonText = document.getElementById("pay-button-text");

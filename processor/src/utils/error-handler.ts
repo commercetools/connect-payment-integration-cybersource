@@ -16,32 +16,32 @@ const CYBERSOURCE_REQUIRED_FIELDS = [
 	// Amount details
 	"orderInformation.amountDetails.currency",
 	"orderInformation.amountDetails.totalAmount",
-	
+
 	// Bill To information
 	"orderInformation.billTo.address1",
-	"orderInformation.billTo.administrativeArea", 
+	"orderInformation.billTo.administrativeArea",
 	"orderInformation.billTo.country",
 	"orderInformation.billTo.email",
 	"orderInformation.billTo.firstName",
 	"orderInformation.billTo.lastName",
 	"orderInformation.billTo.locality",
 	"orderInformation.billTo.postalCode",
-	
+
 	// Ship To information
 	"orderInformation.shipTo.address1",
 	"orderInformation.shipTo.administrativeArea",
-	"orderInformation.shipTo.country", 
+	"orderInformation.shipTo.country",
 	"orderInformation.shipTo.firstName",
 	"orderInformation.shipTo.lastName",
 	"orderInformation.shipTo.locality",
 	"orderInformation.shipTo.postalCode",
-	
+
 	// Processing information
 	"processingInformation.actionList",
 	"processingInformation.actionTokenTypes",
-	
+
 	// Token information
-	"tokenInformation.transientTokenJwt"
+	"tokenInformation.transientTokenJwt",
 ] as const;
 
 /**
@@ -55,7 +55,7 @@ const FIELD_DISPLAY_NAMES: Record<string, string> = {
 	"orderInformation.billTo.country": "billing country",
 	"orderInformation.billTo.email": "email address",
 	"orderInformation.billTo.firstName": "first name",
-	"orderInformation.billTo.lastName": "last name", 
+	"orderInformation.billTo.lastName": "last name",
 	"orderInformation.billTo.locality": "billing city",
 	"orderInformation.billTo.postalCode": "billing postal code",
 	"orderInformation.shipTo.address1": "shipping address",
@@ -63,11 +63,11 @@ const FIELD_DISPLAY_NAMES: Record<string, string> = {
 	"orderInformation.shipTo.country": "shipping country",
 	"orderInformation.shipTo.firstName": "shipping first name",
 	"orderInformation.shipTo.lastName": "shipping last name",
-	"orderInformation.shipTo.locality": "shipping city", 
+	"orderInformation.shipTo.locality": "shipping city",
 	"orderInformation.shipTo.postalCode": "shipping postal code",
 	"processingInformation.actionList": "processing action",
 	"processingInformation.actionTokenTypes": "token type",
-	"tokenInformation.transientTokenJwt": "payment token"
+	"tokenInformation.transientTokenJwt": "payment token",
 };
 
 /**
@@ -86,10 +86,11 @@ function extractMissingFields(errorMessage: string): string[] {
 					if (fieldMatch?.[1]) {
 						const fullFieldName = fieldMatch[1];
 						// Use display name if available, otherwise clean up the field name
-						const displayName = FIELD_DISPLAY_NAMES[fullFieldName] || 
+						const displayName =
+							FIELD_DISPLAY_NAMES[fullFieldName] ||
 							fullFieldName
 								.replace(/^orderInformation\.billTo\./, "")
-								.replace(/^orderInformation\.shipTo\./, "") 
+								.replace(/^orderInformation\.shipTo\./, "")
 								.replace(/^orderInformation\.amountDetails\./, "")
 								.replace(/^orderInformation\./, "")
 								.replace(/^processingInformation\./, "")
@@ -97,7 +98,7 @@ function extractMissingFields(errorMessage: string): string[] {
 								.replace(/([A-Z])/g, " $1")
 								.toLowerCase()
 								.trim();
-						
+
 						if (displayName && !fields.includes(displayName)) {
 							fields.push(displayName);
 						}
@@ -109,12 +110,12 @@ function extractMissingFields(errorMessage: string): string[] {
 		// Enhanced fallback: check against the complete required fields list
 		if (fields.length === 0) {
 			const errorLower = errorMessage.toLowerCase();
-			
+
 			for (const requiredField of CYBERSOURCE_REQUIRED_FIELDS) {
 				const displayName = FIELD_DISPLAY_NAMES[requiredField];
-				const fieldParts = requiredField.split('.');
+				const fieldParts = requiredField.split(".");
 				const shortFieldName = fieldParts[fieldParts.length - 1];
-				
+
 				// Check if the error message mentions this field by any name
 				if (
 					errorLower.includes(requiredField.toLowerCase()) ||
