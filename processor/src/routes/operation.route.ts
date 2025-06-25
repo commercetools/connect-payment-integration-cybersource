@@ -21,7 +21,7 @@ import {
 	StatusResponseSchema,
 	type StatusResponseSchemaDTO,
 } from "../dtos/operations/status.dto";
-import AbstractPaymentService from "../services/abstract-payment.service";
+import type AbstractPaymentService from "../services/abstract-payment.service";
 import {
 	TransactionDraft,
 	type TransactionDraftDTO,

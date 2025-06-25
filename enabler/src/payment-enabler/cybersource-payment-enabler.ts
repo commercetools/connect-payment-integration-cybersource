@@ -99,25 +99,19 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 				authToken: options.authToken,
 			};
 
-			// Create SDK instance
 			const sdk = new CybersourcePaymentSDK(sdkOptions);
 
 			try {
-				// Get supported payment components from the processor
 				const paymentComponents = await sdk.getSupportedPaymentComponents(
 					options.processorUrl,
 					options.sessionId,
 				);
 
-				// Map of all potential component types to their builder classes
 				const componentBuilders = {
-					// Basic payment methods that we have implementations for
 					card: CardBuilder,
 					invoice: InvoiceBuilder,
 					purchaseorder: PurchaseOrderBuilder,
 
-					// Map other payment methods to card for now
-					// These would be replaced with proper implementations when available
 					googlepay: CardBuilder,
 					applepay: CardBuilder,
 					visacheckout: CardBuilder,
@@ -172,7 +166,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 				};
 			} catch (error) {
 				console.error("Error fetching payment components:", error);
-				// If we can't get payment components, return defaults
 				return {
 					baseOptions: {
 						sdk,
@@ -194,7 +187,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 				authToken: options.authToken,
 			};
 
-			// Create SDK instance
 			const sdk = new CybersourcePaymentSDK(sdkOptions);
 
 			return {
@@ -219,7 +211,7 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 	public async refreshSetup(options: EnablerOptions): Promise<void> {
 		console.log("Refreshing payment enabler setup");
 		this.setupData = CybersourcePaymentEnabler._Setup(options);
-		await this.setupData; // Wait for setup to complete
+		await this.setupData;
 		console.log("Payment enabler setup refreshed");
 	}
 

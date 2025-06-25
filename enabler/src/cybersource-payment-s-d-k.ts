@@ -478,17 +478,6 @@ export class CybersourcePaymentSDK {
 	}
 
 	/**
-	 * Show a specific step in the payment flow
-	 * @param stepId The ID of the step to show
-	 */
-	showStep(stepId: string): void {
-		document.querySelectorAll(".step-container").forEach((container) => {
-			container.classList.remove("active");
-		});
-		document.getElementById(stepId)?.classList.add("active");
-	}
-
-	/**
 	 * Initialize the payment process
 	 * @param processorUrl The processor URL
 	 * @param sessionId The session ID
@@ -650,7 +639,9 @@ export class CybersourcePaymentSDK {
 				paymentDetails;
 			const headers = this.getHeaders(sessionId);
 
-			const response = await fetch(`${processorUrl}/process`, {
+			console.log("Processing payment with details:", paymentDetails);
+
+			const response = await fetch(`${processorUrl}/authorize`, {
 				method: "POST",
 				headers,
 				body: JSON.stringify({

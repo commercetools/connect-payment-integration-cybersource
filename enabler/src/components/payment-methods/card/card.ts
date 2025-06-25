@@ -47,7 +47,7 @@ interface FlexMicroform {
 	createField(type: string, options: { placeholder?: string }): FlexField;
 	createToken(
 		options: { expirationMonth: string; expirationYear: string },
-		callback: (err: Error | null, token: FlexToken | null) => void,
+		callback: (err: Error | null, token: string | null) => void,
 	): void;
 }
 
@@ -273,12 +273,10 @@ export class Card extends BaseComponent {
 			});
 			numberField.load("#number-container");
 
-			// Add card detection event listener
 			numberField.on("change", (data) => {
 				this.handleCardDetection(data as CardDetection);
 			});
 
-			// Add autocomplete event listener
 			numberField.on("autocomplete", (data) => {
 				this.handleAutocomplete(data as AutocompleteData);
 			});
@@ -291,7 +289,6 @@ export class Card extends BaseComponent {
 			);
 			securityCodeField.load("#securityCode-container");
 
-			// Add focus/blur event listeners for better UX
 			numberField.on("focus", () => {
 				this.highlightSecurityCodeLabel(false);
 			});
@@ -312,8 +309,6 @@ export class Card extends BaseComponent {
 	}
 
 	async submit() {
-		console.log("Card submit called");
-
 		if (!this.microformInstance) {
 			console.error("Microform instance not found");
 			this.showError(
@@ -322,8 +317,6 @@ export class Card extends BaseComponent {
 			return;
 		}
 
-		console.log("Microform instance found, validating form");
-
 		const validationErrors = this.validateForm();
 		if (validationErrors.length > 0) {
 			console.error("Validation errors:", validationErrors);
@@ -331,22 +324,16 @@ export class Card extends BaseComponent {
 			return;
 		}
 
-		console.log("Form validation passed");
-
 		const expMonth = (document.querySelector("#expMonth") as HTMLSelectElement)
 			?.value;
 		const expYear = (document.querySelector("#expYear") as HTMLSelectElement)
 			?.value;
-
-		console.log("Expiry values:", { expMonth, expYear });
 
 		try {
 			const isActiveSession = await this.sdk.isSessionActive?.(
 				this.processorUrl,
 				this.sessionId,
 			);
-
-			console.log("Session active check:", isActiveSession);
 
 			if (isActiveSession === false) {
 				this.onError?.({
@@ -357,7 +344,6 @@ export class Card extends BaseComponent {
 				return;
 			}
 
-			console.log("Starting token creation and payment processing");
 			await this.createTokenAndProcessPayment(expMonth, expYear);
 		} catch (error) {
 			console.error("Unexpected error during payment:", error);
@@ -402,7 +388,7 @@ export class Card extends BaseComponent {
 
 			this.microformInstance.createToken(
 				options,
-				async (err: Error | null, token: FlexToken | null) => {
+				async (err: Error | null, token: string | null) => {
 					if (err) {
 						console.error("Token creation error:", err);
 						this.showError(
@@ -420,8 +406,6 @@ export class Card extends BaseComponent {
 					}
 
 					try {
-						console.log("Token created successfully:", token);
-
 						const flexResponseElement = document.querySelector(
 							"#flexresponse",
 						) as HTMLInputElement;
@@ -429,11 +413,13 @@ export class Card extends BaseComponent {
 							flexResponseElement.value = JSON.stringify(token);
 						}
 
+						console.log("Token created successfully:", token);
+
 						const response = await this.sdk.actionProcessPayment({
 							processorUrl: this.processorUrl,
 							sessionId: this.sessionId,
-							transientToken: token.token,
-							captureContentToken: token.maskedPan || "",
+							transientToken: token,
+							captureContentToken: token,
 						});
 
 						console.log("Payment processed successfully:", response);
@@ -468,8 +454,6 @@ export class Card extends BaseComponent {
 	}
 
 	private getAmount(): string {
-		// Try to get from component options first, then fallback to a default
-		// This should ideally be passed from the parent component/enabler
 		if (this.componentOptions && "amount" in this.componentOptions) {
 			return this.componentOptions.amount as string;
 		}
@@ -477,7 +461,6 @@ export class Card extends BaseComponent {
 	}
 
 	private getCurrency(): string {
-		// Try to get from component options first, then fallback to a default
 		if (this.componentOptions && "currency" in this.componentOptions) {
 			return this.componentOptions.currency as string;
 		}
@@ -485,11 +468,10 @@ export class Card extends BaseComponent {
 	}
 
 	private getCountry(): string {
-		// Try to get from component options first, then fallback to a default
 		if (this.componentOptions && "country" in this.componentOptions) {
 			return this.componentOptions.country as string;
 		}
-		return "US"; // Fallback default
+		return "US";
 	}
 
 	showValidation() {
@@ -519,7 +501,6 @@ export class Card extends BaseComponent {
 		const securityCodeLabel = document.querySelector("#security-code-label");
 
 		if (!data || !data.card || data.card.length === 0) {
-			// No card detected or invalid
 			if (cardBrandIcon) {
 				cardBrandIcon.className = "card-brand-icon hidden";
 			}
@@ -529,16 +510,13 @@ export class Card extends BaseComponent {
 			return;
 		}
 
-		// Get the first detected card type
 		const detectedCard = data.card[0];
 
-		// Update card brand icon
 		if (cardBrandIcon) {
 			const brandClass = this.mapCardBrandToClass(detectedCard.name);
 			cardBrandIcon.className = `card-brand-icon ${brandClass}`;
 		}
 
-		// Update security code label based on card type
 		if (securityCodeLabel) {
 			const securityCodeName = detectedCard.securityCode?.name || "CVV";
 			securityCodeLabel.textContent = `${securityCodeName} *`;
@@ -550,7 +528,6 @@ export class Card extends BaseComponent {
 	private handleAutocomplete(data: AutocompleteData) {
 		console.log("Autocomplete data received:", data);
 
-		// Update cardholder name if provided
 		if (data.name) {
 			const cardholderNameField = document.querySelector(
 				"#cardholderName",
@@ -561,7 +538,6 @@ export class Card extends BaseComponent {
 			}
 		}
 
-		// Update expiration month if provided
 		if (data.expirationMonth) {
 			const expMonthField = document.querySelector(
 				"#expMonth",
@@ -573,7 +549,6 @@ export class Card extends BaseComponent {
 			}
 		}
 
-		// Update expiration year if provided
 		if (data.expirationYear) {
 			const expYearField = document.querySelector(
 				"#expYear",
@@ -592,7 +567,6 @@ export class Card extends BaseComponent {
 			"american express": "amex",
 			amex: "amex",
 			discover: "discover",
-			// Add more mappings as needed
 		};
 
 		return brandMap[cardName.toLowerCase()] || "";

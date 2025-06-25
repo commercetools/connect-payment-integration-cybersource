@@ -5,6 +5,7 @@ import {
 	CaptureContextAmountDetailsSchema,
 	type CaptureContextAmountDetailsSchemaType,
 	type CybersourceTransactionResponseDTO,
+	CybersourceTransactionResponseSchema,
 	type ErrorResponseDTO,
 	ErrorResponseSchema,
 	type PaymentResponseDTO,
@@ -26,7 +27,6 @@ import {
 	type PaymentIntentResponseSchemaDTO,
 } from "../dtos/operations/payment-intents.dto";
 import type { ModifyPayment } from "../services/types/operation.type";
-import { CybersourceTransactionResponseSchema } from "../dtos/cybersource/cybersource-payment.dto";
 
 type PaymentRoutesOptions = {
 	paymentService: CybersourcePaymentService;
@@ -456,6 +456,61 @@ export async function cybersourcePaymentRoutes(
 
 				const payment = await opts.paymentService.createCommercetoolsPayment(
 					request.body.transientToken,
+				);
+
+				return reply.status(200).send({ payment });
+			} catch (error) {
+				appLogger.error(
+					{ error: error instanceof Error ? error.message : "Unknown error" },
+					"Error processing payment",
+				);
+
+				if (
+					error instanceof Error &&
+					error.message.includes("validation failed")
+				) {
+					return reply.status(400).send({
+						error: "Bad Request",
+						message: error.message,
+					});
+				}
+
+				return reply.status(500).send({
+					error: "Internal Server Error",
+					message: "Failed to process payment",
+				});
+			}
+		},
+	);
+
+	fastify.post<{
+		Body: typeof ProcessPaymentRequestSchema;
+		Reply: { payment: Payment } | ErrorResponseDTO;
+	}>(
+		"/authorize",
+		{
+			schema: {
+				body: ProcessPaymentRequestSchema,
+				response: {
+					200: ProcessPaymentResponseSchema,
+					400: ErrorResponseSchema,
+					500: ErrorResponseSchema,
+				},
+			},
+			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
+		},
+		async (request, reply) => {
+			try {
+				appLogger.info(
+					{
+						transientToken: "***",
+						captureContentToken: "***",
+					},
+					"Processing payment request",
+				);
+
+				const payment = await opts.paymentService.createCommercetoolsPayment(
+					request.body.captureContentToken,
 				);
 
 				return reply.status(200).send({ payment });
