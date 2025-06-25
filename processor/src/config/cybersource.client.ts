@@ -1,9 +1,13 @@
-import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from "axios";
-import {
+import axios, {
+	type AxiosError,
+	type AxiosInstance,
+	type AxiosRequestConfig,
+} from "axios";
+import type {
 	ApiResponseDTO,
 	ApiResponseHeadersDTO,
 } from "../dtos/cybersource/cybersource-payment.dto";
-import crypto from "crypto";
+import crypto from "node:crypto";
 
 export interface CybersourceConfig {
 	merchantId: string;
@@ -174,7 +178,6 @@ export class CybersourceClient {
 		config?: AxiosRequestConfig,
 	): Promise<ApiResponseDTO<T>> {
 		try {
-
 			const response = await this.client.post<T>(url, data, config);
 			return this.createApiResponse(
 				response.status,

@@ -1,10 +1,3 @@
-import type {
-	AuthorityAuthorizationHook,
-	JWTAuthenticationHook,
-	Oauth2AuthenticationHook,
-	SessionHeaderAuthenticationHook,
-	SessionQueryParamAuthenticationHook,
-} from "@commercetools/connect-payments-sdk";
 import { Type } from "@sinclair/typebox";
 import type { FastifyInstance, FastifyPluginOptions } from "fastify";
 import {
@@ -23,13 +16,6 @@ import {
 	type StatusResponseSchemaDTO,
 } from "../dtos/operations/status.dto";
 import type { ModifyPayment } from "../services/types/operation.type";
-import CybersourcePaymentService from "../services/cybersource-payment.service";
-
-type PaymentRoutesOptions = {
-	paymentService: CybersourcePaymentService;
-	sessionHeaderAuthHook: SessionHeaderAuthenticationHook;
-	sessionQueryParamAuthHook: SessionQueryParamAuthenticationHook;
-};
 
 export const operationsRoute = async (
 	fastify: FastifyInstance,

@@ -1,6 +1,4 @@
 import type { FastifyInstance, FastifyPluginOptions } from "fastify";
-import CybersourcePaymentService from "../services/cybersource-payment.service";
-
 import {
 	CaptureContextAmountDetailsSchema,
 	type CaptureContextAmountDetailsSchemaType,
@@ -8,65 +6,18 @@ import {
 	CybersourceTransactionResponseSchema,
 	type ErrorResponseDTO,
 	ErrorResponseSchema,
-	type PaymentResponseDTO,
-	PaymentResponseSchema,
+	type PaymentRoutesOptions,
 	ProcessPaymentRequestSchema,
 	ProcessPaymentResponseSchema,
 } from "../dtos/cybersource/cybersource-payment.dto";
 import { appLogger } from "../payment-sdk";
-import type {
-	Payment,
-	SessionHeaderAuthenticationHook,
-	SessionQueryParamAuthenticationHook,
-} from "@commercetools/connect-payments-sdk";
-import { Type } from "@sinclair/typebox";
-import {
-	PaymentIntentRequestSchema,
-	type PaymentIntentRequestSchemaDTO,
-	PaymentIntentResponseSchema,
-	type PaymentIntentResponseSchemaDTO,
-} from "../dtos/operations/payment-intents.dto";
-import type { ModifyPayment } from "../services/types/operation.type";
 
-type PaymentRoutesOptions = {
-	paymentService: CybersourcePaymentService;
-	sessionHeaderAuthHook: SessionHeaderAuthenticationHook;
-	sessionQueryParamAuthHook: SessionQueryParamAuthenticationHook;
-};
+import { Type } from "@sinclair/typebox";
 
 export async function cybersourcePaymentRoutes(
 	fastify: FastifyInstance,
 	opts: FastifyPluginOptions & PaymentRoutesOptions,
 ) {
-	fastify.get<{ Reply: PaymentResponseDTO | ErrorResponseDTO }>(
-		"/payment-options",
-		{
-			schema: {
-				response: {
-					200: PaymentResponseSchema,
-					500: ErrorResponseSchema,
-				},
-			},
-			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
-		},
-		async (request, reply) => {
-			try {
-				const resp = await opts.paymentService.getPaymentOptions();
-				return reply.status(200).send(resp);
-			} catch (error) {
-				appLogger.error(
-					{ error: error instanceof Error ? error.message : "Unknown error" },
-					"Failed to fetch payment options",
-				);
-				const errorResponse: ErrorResponseDTO = {
-					error: "Internal Server Error",
-					message: "Failed to fetch payment options",
-				};
-				return reply.status(500).send(errorResponse);
-			}
-		},
-	);
-
 	fastify.get<{
 		Reply: { redirectUrl: string } | ErrorResponseDTO;
 		Querystring: {
@@ -276,43 +227,6 @@ export async function cybersourcePaymentRoutes(
 	);
 
 	fastify.post<{
-		Body: PaymentIntentRequestSchemaDTO;
-		Reply: PaymentIntentResponseSchemaDTO;
-		Params: { id: string };
-	}>(
-		"/payment-intents/:id",
-		{
-			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
-			schema: {
-				params: {
-					$id: "paramsSchema",
-					type: "object",
-					properties: {
-						id: Type.String(),
-					},
-					required: ["id"],
-				},
-				body: PaymentIntentRequestSchema,
-				response: {
-					200: PaymentIntentResponseSchema,
-				},
-			},
-		},
-		async (request, reply) => {
-			const { id } = request.params;
-
-			const options: ModifyPayment = {
-				paymentId: id,
-				data: request.body,
-			};
-
-			const resp = await opts.paymentService.modifyPayment(options);
-
-			return reply.status(200).send(resp);
-		},
-	);
-
-	fastify.post<{
 		Body: CaptureContextAmountDetailsSchemaType;
 		Reply: { captureContext: string } | ErrorResponseDTO;
 	}>(
@@ -446,14 +360,6 @@ export async function cybersourcePaymentRoutes(
 		},
 		async (request, reply) => {
 			try {
-				appLogger.info(
-					{
-						transientToken: "***",
-						captureContentToken: "***",
-					},
-					"Processing payment request",
-				);
-
 				const payment = await opts.paymentService.createCommercetoolsPayment(
 					request.body.transientToken,
 				);

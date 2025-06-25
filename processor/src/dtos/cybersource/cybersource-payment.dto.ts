@@ -1,4 +1,9 @@
 import { type Static, Type } from "@sinclair/typebox";
+import CybersourcePaymentService from "../../services/cybersource-payment.service";
+import {
+	SessionHeaderAuthenticationHook,
+	SessionQueryParamAuthenticationHook,
+} from "@commercetools/connect-payments-sdk";
 
 /**
  * API Response Headers Schema
@@ -604,3 +609,9 @@ export const CybersourceTransactionResponseSchema = Type.Object({
 export type CybersourceTransactionResponseDTO = Static<
 	typeof CybersourceTransactionResponseSchema
 >;
+
+export type PaymentRoutesOptions = {
+	paymentService: CybersourcePaymentService;
+	sessionHeaderAuthHook: SessionHeaderAuthenticationHook;
+	sessionQueryParamAuthHook: SessionQueryParamAuthenticationHook;
+};
