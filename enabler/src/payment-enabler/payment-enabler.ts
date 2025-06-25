@@ -90,11 +90,4 @@ export interface PaymentEnabler {
 	createComponentBuilder: (
 		type: string,
 	) => Promise<PaymentComponentBuilder | never>;
-
-	/**
-	 * @throws {Error}
-	 */
-	createDropinBuilder: (
-		type: DropinType,
-	) => Promise<PaymentDropinBuilder | never>;
 }

@@ -1,13 +1,9 @@
 import { CardBuilder } from "../components/payment-methods/card/card";
-import { InvoiceBuilder } from "../components/payment-methods/invoice/invoice";
-import { PurchaseOrderBuilder } from "../components/payment-methods/purchase-order/purchase-order";
 import { CybersourcePaymentSDK } from "../cybersource-payment-s-d-k.ts";
 
 import type {
-	DropinType,
 	EnablerOptions,
 	PaymentComponentBuilder,
-	PaymentDropinBuilder,
 	PaymentEnabler,
 	PaymentResult,
 } from "./payment-enabler";
@@ -39,12 +35,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 				baseOptions: BaseOptions,
 			) => PaymentComponentBuilder
 		>;
-		supportedDropins: Map<
-			string,
-			new (
-				baseOptions: BaseOptions,
-			) => PaymentDropinBuilder
-		>;
 	}>;
 
 	constructor(options: EnablerOptions) {
@@ -60,12 +50,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 			new (
 				baseOptions: BaseOptions,
 			) => PaymentComponentBuilder
-		>;
-		supportedDropins: Map<
-			string,
-			new (
-				baseOptions: BaseOptions,
-			) => PaymentDropinBuilder
 		>;
 	}> => {
 		try {
@@ -100,34 +84,14 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 
 			const sdk = new CybersourcePaymentSDK(sdkOptions);
 
-			// Define all available component builders
 			const componentBuilders = {
 				card: CardBuilder,
-				invoice: InvoiceBuilder,
-				purchaseorder: PurchaseOrderBuilder,
-
-				googlepay: CardBuilder,
-				applepay: CardBuilder,
-				visacheckout: CardBuilder,
-				paypal: CardBuilder,
-				banktransfer: CardBuilder,
-				klarna: CardBuilder,
-				ach: CardBuilder,
-				echeck: CardBuilder,
-				eft: CardBuilder,
-				ideal: CardBuilder,
-				sofort: CardBuilder,
-				wechatpay: CardBuilder,
-				alipay: CardBuilder,
 			};
 
-			// Map of supported dropin types to their builder classes
 			const dropinBuilders = {
 				embedded: DropinEmbeddedBuilder,
-				// hpp: DropinHppBuilder,
 			};
 
-			// Create maps of supported components and dropins (using all available)
 			const supportedComponents = new Map();
 			for (const [type, builder] of Object.entries(componentBuilders)) {
 				supportedComponents.set(type, builder);
@@ -149,7 +113,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 					onError: options.onError || (() => {}),
 				},
 				supportedComponents,
-				supportedDropins,
 			};
 		} catch (error) {
 			console.error("Error fetching config:", error);
@@ -171,7 +134,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 					onError: options.onError || (() => {}),
 				},
 				supportedComponents: new Map([["card", CardBuilder]]),
-				supportedDropins: new Map([["embedded", DropinEmbeddedBuilder]]),
 			};
 		}
 	};
@@ -180,10 +142,8 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 	 * Refresh the setup data
 	 */
 	public async refreshSetup(options: EnablerOptions): Promise<void> {
-		console.log("Refreshing payment enabler setup");
 		this.setupData = CybersourcePaymentEnabler._Setup(options);
 		await this.setupData;
-		console.log("Payment enabler setup refreshed");
 	}
 
 	/**
@@ -203,9 +163,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 				baseOptions.authToken,
 			);
 		} catch (error) {
-			console.error("Error creating session:", error);
-
-			// Check if it's a session expiration error
 			if (error instanceof Error) {
 				if (
 					error.message.includes("Session Expired") ||
@@ -213,7 +170,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 					error.message.includes("401") ||
 					error.message.includes("invalid_token")
 				) {
-					// Get the error details if available
 					let errorDetails: unknown = {};
 					try {
 						if (typeof error === "object" && error !== null) {
@@ -262,22 +218,5 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 
 		const ComponentBuilderClass = supportedComponents.get(type);
 		return new ComponentBuilderClass(baseOptions);
-	}
-
-	async createDropinBuilder(
-		type: DropinType,
-	): Promise<PaymentDropinBuilder | never> {
-		const { baseOptions, supportedDropins } = await this.setupData;
-
-		if (!supportedDropins.has(type)) {
-			throw new Error(
-				`Dropin type not supported: ${type}. Supported types: ${Array.from(
-					supportedDropins.keys(),
-				).join(", ")}`,
-			);
-		}
-
-		const DropinBuilderClass = supportedDropins.get(type);
-		return new DropinBuilderClass(baseOptions);
 	}
 }
