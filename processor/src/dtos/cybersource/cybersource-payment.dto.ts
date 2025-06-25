@@ -1,6 +1,6 @@
 import { type Static, Type } from "@sinclair/typebox";
 import CybersourcePaymentService from "../../services/cybersource-payment.service";
-import {
+import type {
 	SessionHeaderAuthenticationHook,
 	SessionQueryParamAuthenticationHook,
 } from "@commercetools/connect-payments-sdk";
@@ -646,13 +646,12 @@ export type PaymentRoutesOptions = {
 };
 
 export enum PaymentOutcome {
-  AUTHORIZED = 'Authorized',
-  REJECTED = 'Rejected',
+	AUTHORIZED = "Authorized",
+	REJECTED = "Rejected",
 }
 
 export enum PaymentMethodType {
-  CARD = 'Card',
-  INVOICE = 'Invoice',
-  PURCHASE_ORDER = 'PurchaseOrder',
-
+	CARD = "Card",
+	INVOICE = "Invoice",
+	PURCHASE_ORDER = "PurchaseOrder",
 }

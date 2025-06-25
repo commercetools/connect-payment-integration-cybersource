@@ -3,8 +3,8 @@ import {
 	fastifyRequestContext,
 	requestContext,
 } from "@fastify/request-context";
-import { randomUUID } from "crypto";
-import { FastifyInstance, FastifyRequest } from "fastify";
+import { randomUUID } from "node:crypto";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 
 export type ContextData = {
