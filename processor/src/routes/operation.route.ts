@@ -3,6 +3,7 @@ import type {
 	JWTAuthenticationHook,
 	Oauth2AuthenticationHook,
 	SessionHeaderAuthenticationHook,
+	SessionQueryParamAuthenticationHook,
 } from "@commercetools/connect-payments-sdk";
 import { Type } from "@sinclair/typebox";
 import type { FastifyInstance, FastifyPluginOptions } from "fastify";
@@ -21,25 +22,18 @@ import {
 	StatusResponseSchema,
 	type StatusResponseSchemaDTO,
 } from "../dtos/operations/status.dto";
-import type AbstractPaymentService from "../services/abstract-payment.service";
-import {
-	TransactionDraft,
-	type TransactionDraftDTO,
-	TransactionResponse,
-	type TransactionResponseDTO,
-} from "../dtos/operations/transaction.dto";
+import type { ModifyPayment } from "../services/types/operation.type";
+import CybersourcePaymentService from "../services/cybersource-payment.service";
 
-type OperationRouteOptions = {
+type PaymentRoutesOptions = {
+	paymentService: CybersourcePaymentService;
 	sessionHeaderAuthHook: SessionHeaderAuthenticationHook;
-	oauth2AuthHook: Oauth2AuthenticationHook;
-	jwtAuthHook: JWTAuthenticationHook;
-	authorizationHook: AuthorityAuthorizationHook;
-	paymentService: AbstractPaymentService;
+	sessionQueryParamAuthHook: SessionQueryParamAuthenticationHook;
 };
 
 export const operationsRoute = async (
 	fastify: FastifyInstance,
-	opts: FastifyPluginOptions & OperationRouteOptions,
+	opts: FastifyPluginOptions,
 ) => {
 	fastify.get<{ Reply: ConfigResponseSchemaDTO }>(
 		"/config",
@@ -60,7 +54,7 @@ export const operationsRoute = async (
 	fastify.get<{ Reply: StatusResponseSchemaDTO }>(
 		"/status",
 		{
-			preHandler: [opts.jwtAuthHook.authenticate()],
+			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 			schema: {
 				response: {
 					200: StatusResponseSchema,
@@ -96,13 +90,7 @@ export const operationsRoute = async (
 	}>(
 		"/payment-intents/:id",
 		{
-			preHandler: [
-				opts.oauth2AuthHook.authenticate(),
-				opts.authorizationHook.authorize(
-					"manage_project",
-					"manage_checkout_payment_intents",
-				),
-			],
+			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 			schema: {
 				params: {
 					$id: "paramsSchema",
@@ -120,36 +108,15 @@ export const operationsRoute = async (
 		},
 		async (request, reply) => {
 			const { id } = request.params;
-			const resp = await opts.paymentService.modifyPayment({
+
+			const options: ModifyPayment = {
 				paymentId: id,
 				data: request.body,
-			});
+			};
+
+			const resp = await opts.paymentService.modifyPayment(options);
 
 			return reply.status(200).send(resp);
-		},
-	);
-
-	// Create transaction
-	fastify.post<{ Body: TransactionDraftDTO; Reply: TransactionResponseDTO }>(
-		"/transactions",
-		{
-			preHandler: [
-				opts.oauth2AuthHook.authenticate(),
-				opts.authorizationHook.authorize(
-					"manage_project",
-					"manage_checkout_transactions",
-				),
-			],
-			schema: {
-				body: TransactionDraft,
-				response: {
-					201: TransactionResponse,
-				},
-			},
-		},
-		async (request, reply) => {
-			const result = await opts.paymentService.handleTransaction(request.body);
-			return reply.status(201).send(result);
 		},
 	);
 };
