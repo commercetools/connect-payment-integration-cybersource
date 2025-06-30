@@ -37,10 +37,16 @@ deployAs:
           default: https://mc-api.europe-west1.gcp.commercetools.com
         - key: CYBERSOURCE_MERCHANT_ID
           description: Cybersource merchant ID
-          required: true  
+          required: true
+        - key: CYBERSOURCE_MERCHANT_WEBHOOKS_HEALTH_CHECK
+          description: Cybersource Webhooks Health Check
+          required: false
+        - key: CYBERSOURCE_MERCHANT_WEBHOOKS_URL
+          description: Cybersource Webhooks Health Check
+          required: false
         - key: CYBERSOURCE_TARGET_ORIGIN
           description: Cybersource target origin
-          required: true  
+          required: true
         - key: CYBERSOURCE_ENVIRONMENT
           description: Cybersource environment
           required: true
