@@ -28,8 +28,6 @@ import type {
 	CybersourcePaymentResponse,
 	CybersourcePaymentStatus,
 	CybersourceTransactionDTO,
-	CybersourceTransactionResponseDTO,
-	ErrorResponseDTO,
 	PaymentResponseDTO,
 	ProcessPaymentRequestDTO,
 } from "../dtos/cybersource/cybersource-payment.dto";
@@ -48,7 +46,6 @@ import {
 	getCartIdFromContext,
 	getPaymentInterfaceFromContext,
 } from "../libs/fastify/context/context";
-import type { FastifyReply } from "fastify";
 import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
 import type { PaymentAmount } from "@commercetools/connect-payments-sdk/dist/commercetools/types/payment.type";
 
@@ -71,103 +68,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				cybersourceKeyId: getConfig().cybersourceKeyId,
 				environment: getConfig().cyberSourceEnvironment || "test",
 			});
-	}
-
-	/**
-	 * Get transaction details from Cybersource
-	 *
-	 * @param id - The transaction ID to retrieve
-	 * @returns Promise with the detailed transaction response
-	 */
-	public async getCybersourceTransaction(
-		id: string,
-	): Promise<CybersourceTransactionResponseDTO> {
-		try {
-			if (!id) {
-				throw new Error("Transaction ID is required");
-			}
-
-			const path = `/tss/v2/transactions/${id}`;
-
-			appLogger.info(
-				{ transactionId: id, path },
-				"Fetching transaction details from Cybersource",
-			);
-
-			const response =
-				await this.cybersourceClient.get<CybersourceTransactionResponseDTO>(
-					path,
-				);
-
-			appLogger.info(
-				{
-					transactionId: id,
-					statusCode: response.statusCode,
-				},
-				"Retrieved transaction details successfully",
-			);
-
-			return response.data;
-		} catch (error: unknown) {
-			appLogger.error(
-				{
-					transactionId: id,
-					error: error instanceof Error ? error.message : "Unknown error",
-				},
-				"Failed to fetch transaction details",
-			);
-
-			throw error;
-		}
-	}
-
-	public async getPaymentOptions(): Promise<PaymentResponseDTO> {
-		try {
-			const response =
-				await this.cybersourceClient.get<PaymentResponseDTO>("/payments");
-			return response.data;
-		} catch (error: unknown) {
-			appLogger.error(
-				{ error: error instanceof Error ? error.message : "Unknown error" },
-				"Failed to fetch payment options",
-			);
-
-			throw new Error("Unable to fetch payment options from Cybersource");
-		}
-	}
-
-	public async actionGetPaymentDetails(
-		id: string,
-	): Promise<Record<string, unknown>> {
-		try {
-			if (!id) {
-				throw new Error("Payment ID is required");
-			}
-
-			const response = await this.cybersourceClient.get(
-				`/up/v1/payment-details/${id}`,
-			);
-
-			appLogger.info(
-				{
-					paymentId: id,
-					statusCode: response.statusCode,
-				},
-				"Retrieved payment details successfully",
-			);
-
-			return response.data;
-		} catch (error: unknown) {
-			appLogger.error(
-				{
-					paymentId: id,
-					error: error instanceof Error ? error.message : "Unknown error",
-				},
-				"Failed to fetch payment details",
-			);
-
-			throw error;
-		}
 	}
 
 	public async config(): Promise<ConfigResponse> {
@@ -539,7 +439,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const paymentStatus = this.convertReversalStatusToTransactionState(
 				response.data.status,
-				response.data.processingInformation?.reasonCode,
 			);
 
 			await this.ctPaymentService.updatePayment({
@@ -554,10 +453,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			});
 
 			return {
-				outcome: this.convertCybersourceStatusToOutcome(
-					response.data.status,
-					response.data.processingInformation?.reasonCode,
-				),
+				outcome: this.convertCybersourceStatusToOutcome(response.data.status),
 				pspReference: response.data.id,
 			};
 		} catch (error: unknown) {
@@ -610,7 +506,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const paymentStatus = this.convertRefundStatusToTransactionState(
 				response.data.status,
-				response.data.processingInformation?.reasonCode,
 			);
 
 			await this.ctPaymentService.updatePayment({
@@ -628,10 +523,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			});
 
 			return {
-				outcome: this.convertCybersourceStatusToOutcome(
-					response.data.status,
-					response.data.processingInformation?.reasonCode,
-				),
+				outcome: this.convertCybersourceStatusToOutcome(response.data.status),
 				pspReference: response.data.id,
 			};
 		} catch (error: unknown) {
@@ -875,75 +767,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	}
 
 	/**
-	 * Process a webhook notification from Cybersource
-	 *
-	 * @param notification - The webhook notification data from Cybersource
-	 * @returns Promise with the updated payment object
-	 */
-	public async processWebhookNotification(
-		notification: Record<string, unknown>,
-	): Promise<{ paymentId: string; status: string }> {
-		try {
-			if (!notification.id || !notification.state) {
-				throw new Error("Invalid webhook notification data");
-			}
-
-			appLogger.info(
-				{
-					notificationId: notification.id,
-					eventType: notification.eventType || "unknown",
-					paymentId: notification.merchantReferenceNumber || "unknown",
-				},
-				"Processing webhook notification",
-			);
-
-			const paymentId = notification.merchantReferenceNumber as string;
-			if (!paymentId) {
-				throw new Error("Payment ID not found in webhook notification");
-			}
-
-			const payment = await this.ctPaymentService.getPayment({ id: paymentId });
-			if (!payment) {
-				throw new Error(`Payment ${paymentId} not found`);
-			}
-
-			const transactionState = this.convertCybersourceStatusToTransactionState(
-				notification.status as CybersourcePaymentStatus,
-			);
-
-			await this.ctPaymentService.updatePayment({
-				id: paymentId,
-				transaction: {
-					type: "Authorization",
-					amount: payment.amountPlanned,
-					state: transactionState,
-					interactionId: notification.id as string,
-				},
-			});
-
-			appLogger.info(
-				{
-					paymentId,
-					transactionId: notification.id,
-					status: transactionState,
-				},
-				"Webhook notification processed",
-			);
-
-			return {
-				paymentId,
-				status: transactionState,
-			};
-		} catch (error) {
-			appLogger.error(
-				{ error: error instanceof Error ? error.message : "Unknown error" },
-				"Failed to process webhook notification",
-			);
-			throw error;
-		}
-	}
-
-	/**
 	 * Confirm payment
 	 *
 	 * @remarks
@@ -974,153 +797,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			);
 			throw new Error("Unable to confirm payment with Cybersource");
 		}
-	}
-
-	handleCybersourceError(error: unknown, reply: FastifyReply) {
-		if (
-			error instanceof Error &&
-			(error.message.includes("required for field") ||
-				error.message.includes("is required"))
-		) {
-			const fieldName = error.message.match(/field ([a-zA-Z.]+)/)?.[1] || "";
-
-			appLogger.error(
-				{ error: error.message, field: fieldName },
-				"Payment validation error",
-			);
-
-			const errorResponse: ErrorResponseDTO & {
-				errors?: Array<{ code: string; message: string; field?: string }>;
-			} = {
-				error: "Bad Request",
-				message: error.message,
-				errors: [
-					{
-						code: "RequiredField",
-						message: error.message,
-						field: fieldName,
-					},
-				],
-			};
-
-			return reply.status(400).send(errorResponse);
-		}
-
-		if (
-			error instanceof Error &&
-			(error.name === "ErrorCartAlreadyPaid" ||
-				error.name === "ErrorPaymentAmount" ||
-				error.message.includes("cart has already been paid") ||
-				error.message.includes("payment amount") ||
-				error.message.includes("Payment amount"))
-		) {
-			appLogger.error(
-				{ error: error.message, errorName: error.name },
-				"Cart payment error",
-			);
-
-			const errorResponse: ErrorResponseDTO = {
-				error: "Payment Error",
-				message: error.message,
-			};
-
-			return reply.status(400).send(errorResponse);
-		}
-
-		if (
-			error instanceof Error &&
-			(error.name === "ErrorSessionNotActive" ||
-				error.message.includes("Session not active"))
-		) {
-			appLogger.error({ error: error.message }, "Session not active");
-
-			const errorResponse: ErrorResponseDTO = {
-				error: "Session Not Active",
-				message:
-					"Your session has expired. Please refresh the page and try again.",
-			};
-
-			return reply.status(401).send(errorResponse);
-		}
-
-		if (error instanceof Error && error.message.includes("was not found")) {
-			const cartId = error.message.match(/'([^']+)'/)?.[1] || "";
-
-			appLogger.error({ error: error.message, cartId }, "Cart not found error");
-
-			const errorResponse: ErrorResponseDTO = {
-				error: "Not Found",
-				message: `Cart with ID '${cartId}' not found. Please make sure the cart exists.`,
-			};
-
-			return reply.status(404).send(errorResponse);
-		}
-
-		if (
-			error instanceof Error &&
-			error.message.includes("concurrent modification")
-		) {
-			appLogger.error(
-				{ error: error.message },
-				"Concurrent modification error",
-			);
-
-			const errorResponse: ErrorResponseDTO = {
-				error: "Conflict",
-				message:
-					"The resource was modified by another process. Please try again.",
-			};
-
-			return reply.status(409).send(errorResponse);
-		}
-
-		if (error instanceof Error && error.name === "ErrorCybersource") {
-			appLogger.error({ error: error.message }, "Cybersource API error");
-
-			const errorResponse: ErrorResponseDTO = {
-				error: "Payment Processing Error",
-				message:
-					"An error occurred while processing your payment with Cybersource.",
-			};
-
-			return reply.status(502).send(errorResponse);
-		}
-
-		if (
-			error instanceof Error &&
-			(error.name === "ErrorAddPayment" || error.name === "ErrorUpdatePayment")
-		) {
-			appLogger.error(
-				{ error: error.message, errorName: error.name },
-				"CommerceTools operation error",
-			);
-
-			let statusCode = 500;
-			let errorMessage = "An error occurred while processing your payment.";
-
-			if (error.message.includes("concurrent modification")) {
-				statusCode = 409;
-				errorMessage =
-					"The cart was modified by another process. Please try again.";
-			}
-
-			const errorResponse: ErrorResponseDTO = {
-				error: "Payment Processing Error",
-				message: errorMessage,
-			};
-
-			return reply.status(statusCode).send(errorResponse);
-		}
-
-		appLogger.error(
-			{ error: error instanceof Error ? error.message : "Unknown error" },
-			"Failed to process payment",
-		);
-		const errorResponse: ErrorResponseDTO = {
-			error: "Internal Server Error",
-			message: "Failed to process payment",
-		};
-		return reply.status(500).send(errorResponse);
 	}
 
 	async getCart(cartId: string): Promise<Cart> {
@@ -1186,25 +862,15 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		};
 	}
 
-	private async getPaymentDetailsFromCybersource(
-		token: string,
-	): Promise<PaymentResponseDTO> {
-		const [, payloadBase64] = token.split(".");
-		const payload = JSON.parse(atob(payloadBase64));
-
-		const response =
-			await this.cybersourceClient.get<CybersourceTransactionDTO>(
-				`/up/v1/payment-details/${token}`,
-			);
-		return response.data;
+	getSupportedPaymentComponents(): Promise<SupportedPaymentComponentsSchemaDTO> {
+		throw new Error("Method not implemented.");
 	}
 
 	private convertCybersourceStatusToOutcome(
 		status?: string,
-		reason?: string,
 	): PaymentModificationStatus {
 		const s = status ? status.toUpperCase() : "";
-		const r = reason ? reason.toUpperCase() : "";
+
 		// Success/approved states
 		if (
 			[
@@ -1257,50 +923,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	}
 
 	/**
-	 * Converts CyberSource Payment API status/reason to TransactionState
-	 */
-	private convertPaymentStatusToTransactionState(
-		status: string,
-		reason?: string,
-	): TransactionState {
-		const s = status?.toUpperCase();
-		const r = reason?.toUpperCase();
-		if (
-			[
-				"AUTHORIZED",
-				"PARTIAL_AUTHORIZED",
-				"AUTHORIZED_PENDING_REVIEW",
-				"PENDING_AUTHENTICATION",
-			].includes(s)
-		) {
-			return "Pending";
-		}
-		if (
-			[
-				"DECLINED",
-				"AUTHORIZED_RISK_DECLINED",
-				"INVALID_REQUEST",
-				"SERVER_ERROR",
-			].includes(s)
-		) {
-			return "Failure";
-		}
-		if (s === "AUTHORIZED" && (!r || r === "N/A")) {
-			return "Success";
-		}
-		return "Initial";
-	}
-
-	getSupportedPaymentComponents(): Promise<SupportedPaymentComponentsSchemaDTO> {
-		throw new Error("Method not implemented.");
-	}
-
-	/**
 	 * Converts CyberSource Capture API status/reason to TransactionState
 	 */
 	private convertCaptureStatusToTransactionState(
 		status: string,
-		reason?: string,
 	): TransactionState {
 		const s = status?.toUpperCase();
 		if (s === "PENDING") return "Pending";
@@ -1313,7 +939,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	 */
 	private convertReversalStatusToTransactionState(
 		status: string,
-		reason?: string,
 	): TransactionState {
 		const s = status?.toUpperCase();
 		if (s === "REVERSED") return "Success";
@@ -1326,7 +951,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	 */
 	private convertRefundStatusToTransactionState(
 		status: string,
-		reason?: string,
 	): TransactionState {
 		const s = status?.toUpperCase();
 		if (s === "PENDING") return "Pending";

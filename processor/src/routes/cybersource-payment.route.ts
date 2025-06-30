@@ -2,8 +2,6 @@ import type { FastifyInstance, FastifyPluginOptions } from "fastify";
 import {
 	CaptureContextAmountDetailsSchema,
 	type CaptureContextAmountDetailsSchemaType,
-	type CybersourceTransactionResponseDTO,
-	CybersourceTransactionResponseSchema,
 	type ErrorResponseDTO,
 	ErrorResponseSchema,
 	type PaymentRoutesOptions,
@@ -377,42 +375,6 @@ export async function cybersourcePaymentRoutes(
 					reply,
 					"processing payment authorization",
 				);
-			}
-		},
-	);
-
-	fastify.get<{
-		Params: { id: string };
-		Reply: CybersourceTransactionResponseDTO | ErrorResponseDTO;
-	}>(
-		"/transactions/:id",
-		{
-			schema: {
-				params: Type.Object({
-					id: Type.String(),
-				}),
-				response: {
-					200: CybersourceTransactionResponseSchema,
-					404: ErrorResponseSchema,
-					500: ErrorResponseSchema,
-				},
-			},
-			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
-		},
-		async (request, reply) => {
-			try {
-				const { id } = request.params;
-				const transaction =
-					await opts.paymentService.getCybersourceTransaction(id);
-				if (!transaction) {
-					return reply.status(404).send({
-						error: "Not Found",
-						message: `Transaction with ID ${id} not found.`,
-					});
-				}
-				return reply.status(200).send(transaction);
-			} catch (error) {
-				return handleRouteError(error, reply, "fetching transaction");
 			}
 		},
 	);
