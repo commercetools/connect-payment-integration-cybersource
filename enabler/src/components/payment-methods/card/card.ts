@@ -424,9 +424,7 @@ export class Card extends BaseComponent {
 
 						resolve();
 					} catch (processError) {
-						this.onError?.({
-							message: "Payment processing failed. Please try again.",
-						});
+						this.onError?.(processError);
 						reject(processError);
 					}
 				},
