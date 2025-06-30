@@ -395,6 +395,34 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				{ error: error instanceof Error ? error.message : "Unknown error" },
 				"Failed to capture payment",
 			);
+
+			if (
+				error &&
+				typeof error === "object" &&
+				"name" in error &&
+				error.name === "CybersourceError"
+			) {
+				const cybersourceError = error as {
+					name: string;
+					details?: {
+						reason?: string;
+						message?: string;
+						status?: string;
+					};
+				};
+				if (
+					cybersourceError.details?.reason === "TRANSACTION_ALREADY_SETTLED"
+				) {
+					const customError = new Error(
+						cybersourceError.details.message ||
+							"The transaction has already been settled.",
+					);
+					customError.name = "TransactionAlreadySettled";
+					throw customError;
+				}
+				throw error;
+			}
+
 			throw new Error("Unable to capture payment with Cybersource");
 		}
 	}
@@ -404,9 +432,14 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	): Promise<PaymentProviderModificationResponse> {
 		try {
 			const payment = request.payment;
+
+			const interactionId = payment.transactions.find(
+				(transaction) => transaction.type === "Authorization",
+			)?.interactionId;
+
 			const voidRequest = {
 				clientReferenceInformation: {
-					code: "test_void",
+					code: "TC50171_3",
 				},
 				orderInformation: {
 					amountDetails: {
@@ -414,6 +447,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 						currency: payment.amountPlanned.currencyCode,
 					},
 				},
+				reason: request.reason,
 			};
 
 			appLogger.info(
@@ -425,7 +459,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const response =
 				await this.cybersourceClient.post<CybersourcePaymentResponse>(
-					`/pts/v2/payments/${payment.interfaceId}/voids`,
+					`/pts/v2/payments/${interactionId}/reversals`,
+					voidRequest,
 				);
 
 			appLogger.info(
@@ -445,7 +480,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				id: payment.id,
 				pspReference: response.data.id,
 				transaction: {
-					type: "Void",
+					type: "CancelAuthorization",
 					amount: payment.amountPlanned,
 					state: paymentStatus,
 					interactionId: response.data.id,
@@ -461,6 +496,37 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				{ error: error instanceof Error ? error.message : "Unknown error" },
 				"Failed to cancel payment",
 			);
+
+			// Handle specific Cybersource errors
+			if (
+				error &&
+				typeof error === "object" &&
+				"name" in error &&
+				error.name === "CybersourceError"
+			) {
+				const cybersourceError = error as {
+					name: string;
+					details?: {
+						reason?: string;
+						message?: string;
+						status?: string;
+					};
+				};
+				if (
+					cybersourceError.details?.reason ===
+					"TRANSACTION_ALREADY_REVERSED_OR_SETTLED"
+				) {
+					const customError = new Error(
+						cybersourceError.details.message ||
+							"The transaction has already been settled or reversed.",
+					);
+					customError.name = "TransactionAlreadyReversedOrSettled";
+					throw customError;
+				}
+				// Re-throw other Cybersource errors with their original details
+				throw error;
+			}
+
 			throw new Error("Unable to cancel payment with Cybersource");
 		}
 	}
@@ -531,6 +597,36 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				{ error: error instanceof Error ? error.message : "Unknown error" },
 				"Failed to refund payment",
 			);
+
+			// Handle specific Cybersource errors
+			if (
+				error &&
+				typeof error === "object" &&
+				"name" in error &&
+				error.name === "CybersourceError"
+			) {
+				const cybersourceError = error as {
+					name: string;
+					details?: {
+						reason?: string;
+						message?: string;
+						status?: string;
+					};
+				};
+				if (
+					cybersourceError.details?.reason === "TRANSACTION_ALREADY_REFUNDED"
+				) {
+					const customError = new Error(
+						cybersourceError.details.message ||
+							"The transaction has already been refunded.",
+					);
+					customError.name = "TransactionAlreadyRefunded";
+					throw customError;
+				}
+				// Re-throw other Cybersource errors with their original details
+				throw error;
+			}
+
 			throw new Error("Unable to refund payment with Cybersource");
 		}
 	}

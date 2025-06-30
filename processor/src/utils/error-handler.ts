@@ -9,9 +9,6 @@ export interface ErrorClassification {
 	isClientError: boolean;
 }
 
-/**
- * Complete list of required fields for Cybersource Authorization and TMS Token creation
- */
 const CYBERSOURCE_REQUIRED_FIELDS = [
 	// Amount details
 	"orderInformation.amountDetails.currency",
@@ -205,6 +202,26 @@ export function classifyError(error: unknown): ErrorClassification {
 		return {
 			statusCode: 400,
 			error: "Payment Error",
+			message: error.message,
+			isClientError: true,
+		};
+	}
+
+	// Cybersource-specific payment state errors (400)
+	if (
+		errorName.includes("transactionalreadyreversedorsettled") ||
+		errorName.includes("transactionalreadysettled") ||
+		errorName.includes("transactionalreadyrefunded") ||
+		errorMessage.includes("transaction has already been settled or reversed") ||
+		errorMessage.includes("transaction has already been settled") ||
+		errorMessage.includes("transaction has already been refunded") ||
+		errorMessage.includes("transaction_already_reversed_or_settled") ||
+		errorMessage.includes("transaction_already_settled") ||
+		errorMessage.includes("transaction_already_refunded")
+	) {
+		return {
+			statusCode: 400,
+			error: "Transaction Already Processed",
 			message: error.message,
 			isClientError: true,
 		};
