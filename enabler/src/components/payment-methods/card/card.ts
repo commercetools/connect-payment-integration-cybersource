@@ -319,19 +319,14 @@ export class Card extends BaseComponent {
 			const isActiveSession = await this.sdk.isSessionActive?.();
 
 			if (isActiveSession === false) {
-				this.onError?.({
-					type: "session_expired",
-					message:
-						"Your session has expired. Please refresh the page and try again.",
-				});
+				const error: Error = new Error("Session expired");
+				this.onError?.(error);
 				return;
 			}
 
 			await this.createTokenAndProcessPayment(expMonth, expYear);
 		} catch (error) {
-			this.onError?.({
-				message: "An unexpected error occurred. Please try again.",
-			});
+			this.onError?.(error);
 		}
 	}
 
