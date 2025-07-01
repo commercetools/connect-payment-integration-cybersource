@@ -102,7 +102,13 @@ export const operationsRoute = async (
 	}>(
 		"/payment-intents/:id",
 		{
-			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
+			preHandler: [
+				opts.oauth2AuthHook.authenticate(),
+				opts.authorizationHook.authorize(
+					"manage_project",
+					"manage_checkout_payment_intents",
+				),
+			],
 			schema: {
 				params: {
 					$id: "paramsSchema",
