@@ -1,3 +1,5 @@
+import type { Payment } from "@commercetools/connect-payments-sdk";
+import { Type } from "@sinclair/typebox";
 import type { FastifyInstance, FastifyPluginOptions } from "fastify";
 import {
 	CaptureContextAmountDetailsSchema,
@@ -10,9 +12,6 @@ import {
 } from "../dtos/cybersource/cybersource-payment.dto";
 import { appLogger } from "../payment-sdk";
 import { handleRouteError } from "../utils/error-handler";
-
-import { Type } from "@sinclair/typebox";
-import type { Payment } from "@commercetools/connect-payments-sdk";
 
 export async function cybersourcePaymentRoutes(
 	fastify: FastifyInstance,
