@@ -4,14 +4,14 @@ import { getRequestContext } from "../fastify/context/context";
 import { config } from "../../config/config";
 
 export const log = createApplicationLogger({
-      formatters: [
-            defaultFieldsFormatter({
-                  projectKey: config.projectKey,
-                  version: process.env.npm_package_version,
-                  name: process.env.npm_package_name,
-                  correlationId: () => getRequestContext().correlationId,
-                  pathTemplate: () => getRequestContext().pathTemplate,
-                  path: () => getRequestContext().path,
-            }),
-      ],
+    formatters: [
+        defaultFieldsFormatter({
+            projectKey: config.projectKey,
+            version: process.env.npm_package_version,
+            name: process.env.npm_package_name,
+            correlationId: () => getRequestContext().correlationId,
+            pathTemplate: () => getRequestContext().pathTemplate,
+            path: () => getRequestContext().path,
+        }),
+    ],
 });
