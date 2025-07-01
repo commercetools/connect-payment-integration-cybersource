@@ -171,7 +171,8 @@ export function classifyError(error: unknown): ErrorClassification {
     if (isFieldError) {
       // Extract missing fields from the error message and details
       const missingFields = extractMissingFields(error.message);
-      const fieldsList = missingFields.length > 0 ? missingFields.join(", ") : "required fields";
+      const fieldsList =
+        missingFields.length > 0 ? missingFields.join(", ") : "required fields";
 
       return {
         statusCode: 400,
@@ -238,13 +239,18 @@ export function classifyError(error: unknown): ErrorClassification {
     return {
       statusCode: 401,
       error: "Session Not Active",
-      message: "Your session has expired. Please refresh the page and try again.",
+      message:
+        "Your session has expired. Please refresh the page and try again.",
       isClientError: true,
     };
   }
 
   // Resource not found errors (404)
-  if (errorMessage.includes("not found") || errorMessage.includes("does not exist") || errorName.includes("notfound")) {
+  if (
+    errorMessage.includes("not found") ||
+    errorMessage.includes("does not exist") ||
+    errorName.includes("notfound")
+  ) {
     return {
       statusCode: 404,
       error: "Not Found",
@@ -264,22 +270,28 @@ export function classifyError(error: unknown): ErrorClassification {
     return {
       statusCode: 409,
       error: "Conflict",
-      message: "The resource was modified by another process. Please try again.",
+      message:
+        "The resource was modified by another process. Please try again.",
       isClientError: true,
     };
   }
 
   if (
     (errorMessage.includes("cybersource") &&
-      (errorMessage.includes("connection") || errorMessage.includes("timeout") || errorMessage.includes("network"))) ||
+      (errorMessage.includes("connection") ||
+        errorMessage.includes("timeout") ||
+        errorMessage.includes("network"))) ||
     errorMessage.includes("payment processor") ||
     errorMessage.includes("external service") ||
-    (errorName.includes("external") && !errorMessage.includes("missing") && !errorMessage.includes("invalid_request"))
+    (errorName.includes("external") &&
+      !errorMessage.includes("missing") &&
+      !errorMessage.includes("invalid_request"))
   ) {
     return {
       statusCode: 502,
       error: "Payment Processing Error",
-      message: "An error occurred while processing your payment. Please try again.",
+      message:
+        "An error occurred while processing your payment. Please try again.",
       isClientError: false,
     };
   }
@@ -296,7 +308,11 @@ export function classifyError(error: unknown): ErrorClassification {
 /**
  * Handles errors in a standardized way across all routes
  */
-export function handleRouteError(error: unknown, reply: FastifyReply, context = "processing request"): FastifyReply {
+export function handleRouteError(
+  error: unknown,
+  reply: FastifyReply,
+  context = "processing request",
+): FastifyReply {
   const classification = classifyError(error);
 
   // Log the error with appropriate level

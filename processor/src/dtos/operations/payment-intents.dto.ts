@@ -33,9 +33,16 @@ export const ActionCancelPaymentSchema = Type.Composite([
 ]);
 
 export const PaymentIntentRequestSchema = Type.Object({
-  actions: Type.Array(Type.Union([ActionCapturePaymentSchema, ActionRefundPaymentSchema, ActionCancelPaymentSchema]), {
-    maxItems: 1,
-  }),
+  actions: Type.Array(
+    Type.Union([
+      ActionCapturePaymentSchema,
+      ActionRefundPaymentSchema,
+      ActionCancelPaymentSchema,
+    ]),
+    {
+      maxItems: 1,
+    },
+  ),
 });
 
 export enum PaymentModificationStatus {
@@ -49,6 +56,10 @@ export const PaymentIntentResponseSchema = Type.Object({
   outcome: PaymentModificationSchema,
 });
 
-export type PaymentIntentRequestSchemaDTO = Static<typeof PaymentIntentRequestSchema>;
-export type PaymentIntentResponseSchemaDTO = Static<typeof PaymentIntentResponseSchema>;
+export type PaymentIntentRequestSchemaDTO = Static<
+  typeof PaymentIntentRequestSchema
+>;
+export type PaymentIntentResponseSchemaDTO = Static<
+  typeof PaymentIntentResponseSchema
+>;
 export type AmountSchemaDTO = Static<typeof AmountSchema>;

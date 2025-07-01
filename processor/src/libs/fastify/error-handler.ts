@@ -11,15 +11,26 @@ import {
   Errorx,
   MultiErrorx,
 } from "@commercetools/connect-payments-sdk";
-import type { TAuthErrorResponse, TErrorObject, TErrorResponse } from "./dtos/error.dto";
+import type {
+  TAuthErrorResponse,
+  TErrorObject,
+  TErrorResponse,
+} from "./dtos/error.dto";
 
 function isFastifyValidationError(error: Error): error is FastifyError {
   return (error as unknown as FastifyError).validation !== undefined;
 }
 
-export const errorHandler = (error: Error, req: FastifyRequest, reply: FastifyReply) => {
+export const errorHandler = (
+  error: Error,
+  req: FastifyRequest,
+  reply: FastifyReply,
+) => {
   if (isFastifyValidationError(error) && error.validation) {
-    return handleErrors(transformValidationErrors(error.validation, req), reply);
+    return handleErrors(
+      transformValidationErrors(error.validation, req),
+      reply,
+    );
   }
   if (error instanceof ErrorAuthErrorResponse) {
     return handleAuthError(error, reply);
@@ -45,7 +56,10 @@ export const errorHandler = (error: Error, req: FastifyRequest, reply: FastifyRe
   );
 };
 
-const handleAuthError = (error: ErrorAuthErrorResponse, reply: FastifyReply) => {
+const handleAuthError = (
+  error: ErrorAuthErrorResponse,
+  reply: FastifyReply,
+) => {
   const transformedErrors: TErrorObject[] = transformErrorxToHTTPModel([error]);
 
   const response: TAuthErrorResponse = {
@@ -60,7 +74,8 @@ const handleAuthError = (error: ErrorAuthErrorResponse, reply: FastifyReply) => 
 };
 
 const handleErrors = (errorxList: Errorx[], reply: FastifyReply) => {
-  const transformedErrors: TErrorObject[] = transformErrorxToHTTPModel(errorxList);
+  const transformedErrors: TErrorObject[] =
+    transformErrorxToHTTPModel(errorxList);
 
   // Based on CoCo specs, the root level message attribute is always set to the values from the first error. MultiErrorx enforces the same HTTP status code.
   const response: TErrorResponse = {
@@ -94,13 +109,18 @@ const transformErrorxToHTTPModel = (errors: Errorx[]): TErrorObject[] => {
   return errorObjectList;
 };
 
-const transformValidationErrors = (errors: FastifySchemaValidationError[], req: FastifyRequest): Errorx[] => {
+const transformValidationErrors = (
+  errors: FastifySchemaValidationError[],
+  req: FastifyRequest,
+): Errorx[] => {
   const errorxList: Errorx[] = [];
 
   for (const err of errors) {
     switch (err.keyword) {
       case "required":
-        errorxList.push(new ErrorRequiredField(err.params.missingProperty as string));
+        errorxList.push(
+          new ErrorRequiredField(err.params.missingProperty as string),
+        );
         break;
       case "enum":
         errorxList.push(

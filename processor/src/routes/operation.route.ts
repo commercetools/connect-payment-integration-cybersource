@@ -2,7 +2,10 @@ import { Type } from "@sinclair/typebox";
 import type { FastifyInstance, FastifyPluginOptions } from "fastify";
 import type { ErrorResponseDTO } from "../dtos/cybersource/cybersource-payment.dto";
 import { ErrorResponseSchema } from "../dtos/cybersource/cybersource-payment.dto";
-import { ConfigResponseSchema, type ConfigResponseSchemaDTO } from "../dtos/operations/config.dto";
+import {
+  ConfigResponseSchema,
+  type ConfigResponseSchemaDTO,
+} from "../dtos/operations/config.dto";
 import { SupportedPaymentComponentsSchema } from "../dtos/operations/payment-componets.dto";
 import {
   PaymentIntentRequestSchema,
@@ -10,11 +13,17 @@ import {
   PaymentIntentResponseSchema,
   type PaymentIntentResponseSchemaDTO,
 } from "../dtos/operations/payment-intents.dto";
-import { StatusResponseSchema, type StatusResponseSchemaDTO } from "../dtos/operations/status.dto";
+import {
+  StatusResponseSchema,
+  type StatusResponseSchemaDTO,
+} from "../dtos/operations/status.dto";
 import type { ModifyPayment } from "../services/types/operation.type";
 import { handleRouteError } from "../utils/error-handler";
 
-export const operationsRoute = async (fastify: FastifyInstance, opts: FastifyPluginOptions) => {
+export const operationsRoute = async (
+  fastify: FastifyInstance,
+  opts: FastifyPluginOptions,
+) => {
   fastify.get<{ Reply: ConfigResponseSchemaDTO | ErrorResponseDTO }>(
     "/config",
     {
@@ -73,10 +82,15 @@ export const operationsRoute = async (fastify: FastifyInstance, opts: FastifyPlu
     },
     async (_, reply) => {
       try {
-        const result = await opts.paymentService.getSupportedPaymentComponents();
+        const result =
+          await opts.paymentService.getSupportedPaymentComponents();
         reply.code(200).send(result);
       } catch (error) {
-        return handleRouteError(error, reply, "getting supported payment components");
+        return handleRouteError(
+          error,
+          reply,
+          "getting supported payment components",
+        );
       }
     },
   );

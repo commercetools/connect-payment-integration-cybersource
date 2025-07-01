@@ -8,7 +8,10 @@ import type {
 /**
  * API Response Headers Schema
  */
-export const ApiResponseHeadersSchema = Type.Record(Type.String(), Type.Array(Type.String()));
+export const ApiResponseHeadersSchema = Type.Record(
+  Type.String(),
+  Type.Array(Type.String()),
+);
 
 /**
  * Generic API Response Schema
@@ -112,7 +115,9 @@ export const CapturePaymentRequestSchema = Type.Object({
   transient_token: Type.String(),
 });
 
-export type CapturePaymentRequestDTO = Static<typeof CapturePaymentRequestSchema>;
+export type CapturePaymentRequestDTO = Static<
+  typeof CapturePaymentRequestSchema
+>;
 
 export const CaptureContextCompanySchema = Type.Object({
   name: Type.Optional(Type.String()),
@@ -172,7 +177,9 @@ export const CaptureContextAmountDetailsSchema = Type.Object({
   ),
 });
 
-export type CaptureContextAmountDetailsSchemaType = Static<typeof CaptureContextAmountDetailsSchema>;
+export type CaptureContextAmountDetailsSchemaType = Static<
+  typeof CaptureContextAmountDetailsSchema
+>;
 
 export const CaptureContextOrderInformationSchema = Type.Object({
   amountDetails: CaptureContextAmountDetailsSchema,
@@ -205,7 +212,9 @@ export const CaptureContextRequestSchema = Type.Object({
   locale: Type.String(),
   captureMandate: CaptureContextCaptureMandateSchema,
   orderInformation: CaptureContextOrderInformationSchema,
-  transientTokenResponseOptions: Type.Optional(CaptureContextTransientTokenResponseOptionsSchema),
+  transientTokenResponseOptions: Type.Optional(
+    CaptureContextTransientTokenResponseOptionsSchema,
+  ),
 
   completeMandate: Type.Optional(
     Type.Object({
@@ -253,9 +262,13 @@ export const ProcessPaymentResponseSchema = Type.Object({
   payment: Type.Any(),
 });
 
-export type ProcessPaymentRequestDTO = Static<typeof ProcessPaymentRequestSchema>;
+export type ProcessPaymentRequestDTO = Static<
+  typeof ProcessPaymentRequestSchema
+>;
 
-export type CaptureContextRequestDTO = Static<typeof CaptureContextRequestSchema>;
+export type CaptureContextRequestDTO = Static<
+  typeof CaptureContextRequestSchema
+>;
 
 export type CybersourceCaptureContext = CaptureContextRequestDTO;
 
@@ -270,7 +283,9 @@ export const CybersourcePaymentStatusSchema = Type.Union([
   Type.Literal("SERVER_ERROR"),
 ]);
 
-export type CybersourcePaymentStatus = Static<typeof CybersourcePaymentStatusSchema>;
+export type CybersourcePaymentStatus = Static<
+  typeof CybersourcePaymentStatusSchema
+>;
 
 export type CybersourcePaymentRequest = {
   clientReferenceInformation: {
@@ -345,7 +360,9 @@ export const CybersourceTransactionSchema = Type.Object({
   links: Type.Optional(Type.Any()),
 });
 
-export type CybersourceTransactionDTO = Static<typeof CybersourceTransactionSchema>;
+export type CybersourceTransactionDTO = Static<
+  typeof CybersourceTransactionSchema
+>;
 
 export const TransactionApplicationInformationSchema = Type.Object({
   reasonCode: Type.Optional(Type.Number()),
@@ -548,7 +565,9 @@ export const CybersourceTransactionResponseSchema = Type.Object({
   reconciliationId: Type.Optional(Type.String()),
   submitTimeUTC: Type.Optional(Type.String()),
   merchantId: Type.Optional(Type.String()),
-  applicationInformation: Type.Optional(TransactionApplicationInformationSchema),
+  applicationInformation: Type.Optional(
+    TransactionApplicationInformationSchema,
+  ),
   buyerInformation: Type.Optional(Type.Object({})),
   clientReferenceInformation: Type.Optional(
     Type.Object({
@@ -586,7 +605,9 @@ export const CybersourceTransactionResponseSchema = Type.Object({
   payoutOptions: Type.Optional(Type.Object({})),
   processingInformation: Type.Optional(TransactionProcessingInformationSchema),
   processorInformation: Type.Optional(TransactionProcessorInformationSchema),
-  pointOfSaleInformation: Type.Optional(TransactionPointOfSaleInformationSchema),
+  pointOfSaleInformation: Type.Optional(
+    TransactionPointOfSaleInformationSchema,
+  ),
   riskInformation: Type.Optional(TransactionRiskInformationSchema),
   recipientInformation: Type.Optional(Type.Object({})),
   senderInformation: Type.Optional(
@@ -614,7 +635,9 @@ export const CybersourceTransactionResponseSchema = Type.Object({
   merchantDefinedInformation: Type.Optional(Type.Array(Type.Any())),
 });
 
-export type CybersourceTransactionResponseDTO = Static<typeof CybersourceTransactionResponseSchema>;
+export type CybersourceTransactionResponseDTO = Static<
+  typeof CybersourceTransactionResponseSchema
+>;
 
 export type PaymentRoutesOptions = {
   paymentService: CybersourcePaymentService;

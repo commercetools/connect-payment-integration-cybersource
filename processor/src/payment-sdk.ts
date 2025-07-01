@@ -1,6 +1,13 @@
-import { type RequestContextData, setupPaymentSDK, type Logger } from "@commercetools/connect-payments-sdk";
+import {
+  type RequestContextData,
+  setupPaymentSDK,
+  type Logger,
+} from "@commercetools/connect-payments-sdk";
 import { config } from "./config/config";
-import { getRequestContext, updateRequestContext } from "./libs/fastify/context/context";
+import {
+  getRequestContext,
+  updateRequestContext,
+} from "./libs/fastify/context/context";
 import { log } from "./libs/logger/index";
 
 export class AppLogger implements Logger {

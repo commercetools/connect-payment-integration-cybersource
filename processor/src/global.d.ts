@@ -1,5 +1,8 @@
 import "@fastify/request-context";
-import type { ContextData, SessionContextData } from "./libs/fastify/context/context";
+import type {
+  ContextData,
+  SessionContextData,
+} from "./libs/fastify/context/context";
 
 declare module "@fastify/request-context" {
   interface RequestContextData {

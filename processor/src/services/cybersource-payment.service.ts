@@ -23,9 +23,18 @@ import type {
   ProcessPaymentRequestDTO,
 } from "../dtos/cybersource/cybersource-payment.dto";
 import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
-import { type PaymentIntentResponseSchemaDTO, PaymentModificationStatus } from "../dtos/operations/payment-intents.dto";
-import type { TransactionDraftDTO, TransactionResponseDTO } from "../dtos/operations/transaction.dto";
-import { getCartIdFromContext, getPaymentInterfaceFromContext } from "../libs/fastify/context/context";
+import {
+  type PaymentIntentResponseSchemaDTO,
+  PaymentModificationStatus,
+} from "../dtos/operations/payment-intents.dto";
+import type {
+  TransactionDraftDTO,
+  TransactionResponseDTO,
+} from "../dtos/operations/transaction.dto";
+import {
+  getCartIdFromContext,
+  getPaymentInterfaceFromContext,
+} from "../libs/fastify/context/context";
 import { appLogger, paymentSDK } from "../payment-sdk";
 import AbstractPaymentService from "./abstract-payment.service";
 import type {
@@ -67,7 +76,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
     };
   }
 
-  async actionGetUnifiedCheckoutCaptureContext(request: CaptureContextAmountDetailsSchemaType): Promise<string> {
+  async actionGetUnifiedCheckoutCaptureContext(
+    request: CaptureContextAmountDetailsSchemaType,
+  ): Promise<string> {
     try {
       const targetOrigin = getConfig().cybersourceTargetOrigin as string;
       const captureContextRequest: CybersourceCaptureContext = {
@@ -97,7 +108,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         },
       };
 
-      const response = await this.cybersourceClient.post<string>("/up/v1/capture-contexts", captureContextRequest);
+      const response = await this.cybersourceClient.post<string>(
+        "/up/v1/capture-contexts",
+        captureContextRequest,
+      );
 
       appLogger.info(
         {
@@ -121,7 +135,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
     }
   }
 
-  async actionGetCheckoutCaptureContext(request: CaptureContextAmountDetailsSchemaType): Promise<string> {
+  async actionGetCheckoutCaptureContext(
+    request: CaptureContextAmountDetailsSchemaType,
+  ): Promise<string> {
     try {
       const targetOrigin = getConfig().cybersourceTargetOrigin as string;
       const captureContextRequest: CybersourceCaptureContext = {
@@ -151,7 +167,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         },
       };
 
-      const response = await this.cybersourceClient.post<string>("/microform/v2/sessions", captureContextRequest);
+      const response = await this.cybersourceClient.post<string>(
+        "/microform/v2/sessions",
+        captureContextRequest,
+      );
 
       appLogger.info(
         {
@@ -221,7 +240,11 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
           };
 
           try {
-            const response = await this.cybersourceClient.post<PaymentResponseDTO>("pts/v2/payments-options", body);
+            const response =
+              await this.cybersourceClient.post<PaymentResponseDTO>(
+                "pts/v2/payments-options",
+                body,
+              );
             return {
               name: "Cybersource API Status",
               status: "UP",
@@ -243,7 +266,12 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         },
 
         () => {
-          const { cybersourceMerchantId, cybersourceSecretKey, cyberSourceEnvironment, cybersourceKeyId } = config;
+          const {
+            cybersourceMerchantId,
+            cybersourceSecretKey,
+            cyberSourceEnvironment,
+            cybersourceKeyId,
+          } = config;
           const hasRequiredConfig =
             Boolean(cybersourceMerchantId) &&
             Boolean(cybersourceSecretKey) &&
@@ -258,9 +286,11 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
                   message: "Cybersource configuration is complete",
                 }
               : {
-                  message: "Cybersource configuration is incomplete. Please check your environment variables.",
+                  message:
+                    "Cybersource configuration is incomplete. Please check your environment variables.",
                   details: {
-                    error: "Missing required Cybersource configuration variables",
+                    error:
+                      "Missing required Cybersource configuration variables",
                     missingFields: [
                       !cybersourceMerchantId && "CYBERSOURCE_MERCHANT_ID",
                       !cybersourceSecretKey && "CYBERSOURCE_SECRET_KEY",
@@ -275,7 +305,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
       metadataFn: async () => ({
         name: packageJSON.name,
         description: packageJSON.description,
-        "@commercetools/connect-payments-sdk": packageJSON.dependencies["@commercetools/connect-payments-sdk"],
+        "@commercetools/connect-payments-sdk":
+          packageJSON.dependencies["@commercetools/connect-payments-sdk"],
         axios: packageJSON.dependencies.axios,
       }),
     })();
@@ -283,7 +314,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
     return handler.body;
   }
 
-  public async capturePayment(request: CapturePaymentRequest): Promise<PaymentProviderModificationResponse> {
+  public async capturePayment(
+    request: CapturePaymentRequest,
+  ): Promise<PaymentProviderModificationResponse> {
     try {
       const payment = request.payment;
 
@@ -318,10 +351,11 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         "Capturing payment",
       );
 
-      const response = await this.cybersourceClient.post<CybersourcePaymentResponse>(
-        `/pts/v2/payments/${interactionId}/captures`,
-        captureRequest,
-      );
+      const response =
+        await this.cybersourceClient.post<CybersourcePaymentResponse>(
+          `/pts/v2/payments/${interactionId}/captures`,
+          captureRequest,
+        );
 
       appLogger.info(
         {
@@ -332,7 +366,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         "Payment captured successfully",
       );
 
-      const paymentStatus = this.convertCaptureStatusToTransactionState(response.data.status);
+      const paymentStatus = this.convertCaptureStatusToTransactionState(
+        response.data.status,
+      );
 
       await this.ctPaymentService.updatePayment({
         id: payment.id,
@@ -360,7 +396,12 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         "Failed to capture payment",
       );
 
-      if (error && typeof error === "object" && "name" in error && error.name === "CybersourceError") {
+      if (
+        error &&
+        typeof error === "object" &&
+        "name" in error &&
+        error.name === "CybersourceError"
+      ) {
         const cybersourceError = error as {
           name: string;
           details?: {
@@ -369,9 +410,12 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
             status?: string;
           };
         };
-        if (cybersourceError.details?.reason === "TRANSACTION_ALREADY_SETTLED") {
+        if (
+          cybersourceError.details?.reason === "TRANSACTION_ALREADY_SETTLED"
+        ) {
           const customError = new Error(
-            cybersourceError.details.message || "The transaction has already been settled.",
+            cybersourceError.details.message ||
+              "The transaction has already been settled.",
           );
           customError.name = "TransactionAlreadySettled";
           throw customError;
@@ -383,7 +427,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
     }
   }
 
-  public async cancelPayment(request: CancelPaymentRequest): Promise<PaymentProviderModificationResponse> {
+  public async cancelPayment(
+    request: CancelPaymentRequest,
+  ): Promise<PaymentProviderModificationResponse> {
     try {
       const payment = request.payment;
 
@@ -411,10 +457,11 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         "Sending void request to Cybersource",
       );
 
-      const response = await this.cybersourceClient.post<CybersourcePaymentResponse>(
-        `/pts/v2/payments/${interactionId}/reversals`,
-        voidRequest,
-      );
+      const response =
+        await this.cybersourceClient.post<CybersourcePaymentResponse>(
+          `/pts/v2/payments/${interactionId}/reversals`,
+          voidRequest,
+        );
 
       appLogger.info(
         {
@@ -425,7 +472,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         "Payment cancelled successfully",
       );
 
-      const paymentStatus = this.convertReversalStatusToTransactionState(response.data.status);
+      const paymentStatus = this.convertReversalStatusToTransactionState(
+        response.data.status,
+      );
 
       await this.ctPaymentService.updatePayment({
         id: payment.id,
@@ -451,7 +500,12 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
       );
 
       // Handle specific Cybersource errors
-      if (error && typeof error === "object" && "name" in error && error.name === "CybersourceError") {
+      if (
+        error &&
+        typeof error === "object" &&
+        "name" in error &&
+        error.name === "CybersourceError"
+      ) {
         const cybersourceError = error as {
           name: string;
           details?: {
@@ -460,9 +514,13 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
             status?: string;
           };
         };
-        if (cybersourceError.details?.reason === "TRANSACTION_ALREADY_REVERSED_OR_SETTLED") {
+        if (
+          cybersourceError.details?.reason ===
+          "TRANSACTION_ALREADY_REVERSED_OR_SETTLED"
+        ) {
           const customError = new Error(
-            cybersourceError.details.message || "The transaction has already been settled or reversed.",
+            cybersourceError.details.message ||
+              "The transaction has already been settled or reversed.",
           );
           customError.name = "TransactionAlreadyReversedOrSettled";
           throw customError;
@@ -475,11 +533,15 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
     }
   }
 
-  public async refundPayment(request: RefundPaymentRequest): Promise<PaymentProviderModificationResponse> {
+  public async refundPayment(
+    request: RefundPaymentRequest,
+  ): Promise<PaymentProviderModificationResponse> {
     try {
       const payment = request.payment;
 
-      const chargeTransaction = payment.transactions.find((transaction) => transaction.type === "Charge");
+      const chargeTransaction = payment.transactions.find(
+        (transaction) => transaction.type === "Charge",
+      );
 
       if (!chargeTransaction?.interactionId) {
         throw new Error("No charge transaction found to refund");
@@ -504,10 +566,11 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         "Sending refund request to Cybersource",
       );
 
-      const response = await this.cybersourceClient.post<CybersourcePaymentResponse>(
-        `/pts/v2/payments/${chargeTransaction.interactionId}/refunds`,
-        refundRequest,
-      );
+      const response =
+        await this.cybersourceClient.post<CybersourcePaymentResponse>(
+          `/pts/v2/payments/${chargeTransaction.interactionId}/refunds`,
+          refundRequest,
+        );
 
       appLogger.info(
         {
@@ -518,7 +581,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         "Payment refunded successfully",
       );
 
-      const paymentStatus = this.convertRefundStatusToTransactionState(response.data.status);
+      const paymentStatus = this.convertRefundStatusToTransactionState(
+        response.data.status,
+      );
 
       await this.ctPaymentService.updatePayment({
         id: payment.id,
@@ -547,7 +612,12 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
       );
 
       // Handle specific Cybersource errors
-      if (error && typeof error === "object" && "name" in error && error.name === "CybersourceError") {
+      if (
+        error &&
+        typeof error === "object" &&
+        "name" in error &&
+        error.name === "CybersourceError"
+      ) {
         const cybersourceError = error as {
           name: string;
           details?: {
@@ -558,10 +628,12 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         };
         if (
           cybersourceError.details?.reason === "TRANSACTION_ALREADY_REFUNDED" ||
-          cybersourceError.details?.reason === "TRANSACTION_ALREADY_REVERSED_OR_SETTLED"
+          cybersourceError.details?.reason ===
+            "TRANSACTION_ALREADY_REVERSED_OR_SETTLED"
         ) {
           const customError = new Error(
-            cybersourceError.details.message || "The transaction has already been refunded or settled.",
+            cybersourceError.details.message ||
+              "The transaction has already been refunded or settled.",
           );
           customError.name = "TransactionAlreadyRefunded";
           throw customError;
@@ -596,7 +668,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
   ): Promise<CybersourceTransactionDTO> {
     appLogger.info({ ctCart }, "Authorizing Cybersource payment");
 
-    appLogger.info({ billToOverride, shipToOverride }, "Using provided billing and shipping information");
+    appLogger.info(
+      { billToOverride, shipToOverride },
+      "Using provided billing and shipping information",
+    );
 
     const billTo = billToOverride || {
       firstName: ctCart.billingAddress?.firstName,
@@ -637,7 +712,11 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
       },
     };
 
-    const response = await this.cybersourceClient.post<CybersourcePaymentResponse>("/pts/v2/payments", body);
+    const response =
+      await this.cybersourceClient.post<CybersourcePaymentResponse>(
+        "/pts/v2/payments",
+        body,
+      );
 
     return response.data;
   }
@@ -673,7 +752,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
         shipTo,
       );
 
-      const state = this.convertCybersourceStatusToTransactionState(authorization.status);
+      const state = this.convertCybersourceStatusToTransactionState(
+        authorization.status,
+      );
 
       const ctPayment = await this.ctPaymentService.createPayment({
         amountPlanned,
@@ -721,7 +802,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
     }
   }
 
-  public async handleTransaction(transactionDraft: TransactionDraftDTO): Promise<TransactionResponseDTO> {
+  public async handleTransaction(
+    transactionDraft: TransactionDraftDTO,
+  ): Promise<TransactionResponseDTO> {
     const TRANSACTION_AUTHORIZATION_TYPE: TransactionType = "Authorization";
     const TRANSACTION_STATE_SUCCESS: TransactionState = "Success";
     const TRANSACTION_STATE_FAILURE: TransactionState = "Failure";
@@ -739,7 +822,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
       });
     }
 
-    const isBelowSuccessStateThreshold = amountPlanned.centAmount < maxCentAmountIfSuccess;
+    const isBelowSuccessStateThreshold =
+      amountPlanned.centAmount < maxCentAmountIfSuccess;
 
     const newlyCreatedPayment = await this.ctPaymentService.createPayment({
       amountPlanned,
@@ -836,7 +920,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
     });
   }
 
-  public async modifyPayment(opts: ModifyPayment): Promise<PaymentIntentResponseSchemaDTO> {
+  public async modifyPayment(
+    opts: ModifyPayment,
+  ): Promise<PaymentIntentResponseSchemaDTO> {
     const action = opts.data.actions[0];
 
     appLogger.info(
@@ -895,14 +981,20 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
     throw new Error("Method not implemented.");
   }
 
-  private convertCybersourceStatusToOutcome(status?: string): PaymentModificationStatus {
+  private convertCybersourceStatusToOutcome(
+    status?: string,
+  ): PaymentModificationStatus {
     const s = status ? status.toUpperCase() : "";
 
     // Success/approved states
     if (
-      ["AUTHORIZED", "APPROVED", "PARTIAL_AUTHORIZED", "AUTHORIZED_PENDING_REVIEW", "PENDING_AUTHENTICATION"].includes(
-        s,
-      )
+      [
+        "AUTHORIZED",
+        "APPROVED",
+        "PARTIAL_AUTHORIZED",
+        "AUTHORIZED_PENDING_REVIEW",
+        "PENDING_AUTHENTICATION",
+      ].includes(s)
     ) {
       return PaymentModificationStatus.APPROVED;
     }
@@ -911,14 +1003,24 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
       return PaymentModificationStatus.RECEIVED;
     }
     // Declined/failure states
-    if (["DECLINED", "AUTHORIZED_RISK_DECLINED", "INVALID_REQUEST", "SERVER_ERROR", "REJECTED"].includes(s)) {
+    if (
+      [
+        "DECLINED",
+        "AUTHORIZED_RISK_DECLINED",
+        "INVALID_REQUEST",
+        "SERVER_ERROR",
+        "REJECTED",
+      ].includes(s)
+    ) {
       return PaymentModificationStatus.REJECTED;
     }
     // Fallback
     return PaymentModificationStatus.REJECTED;
   }
 
-  private convertCybersourceStatusToTransactionState(status?: CybersourcePaymentStatus): TransactionState {
+  private convertCybersourceStatusToTransactionState(
+    status?: CybersourcePaymentStatus,
+  ): TransactionState {
     switch (status?.toUpperCase()) {
       case "AUTHORIZED":
       case "PARTIAL_AUTHORIZED":
@@ -938,7 +1040,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
   /**
    * Converts CyberSource Capture API status/reason to TransactionState
    */
-  private convertCaptureStatusToTransactionState(status: string): TransactionState {
+  private convertCaptureStatusToTransactionState(
+    status: string,
+  ): TransactionState {
     const s = status?.toUpperCase();
     if (s === "PENDING") return "Pending";
     if (s === "INVALID_REQUEST" || s === "SERVER_ERROR") return "Failure";
@@ -948,7 +1052,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
   /**
    * Converts CyberSource Reversal API status/reason to TransactionState
    */
-  private convertReversalStatusToTransactionState(status: string): TransactionState {
+  private convertReversalStatusToTransactionState(
+    status: string,
+  ): TransactionState {
     const s = status?.toUpperCase();
     if (s === "REVERSED") return "Success";
     if (s === "SERVER_ERROR" || s === "INVALID_REQUEST") return "Failure";
@@ -958,7 +1064,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
   /**
    * Converts CyberSource Refund API status/reason to TransactionState
    */
-  private convertRefundStatusToTransactionState(status: string): TransactionState {
+  private convertRefundStatusToTransactionState(
+    status: string,
+  ): TransactionState {
     const s = status?.toUpperCase();
     if (s === "PENDING") return "Pending";
     if (s === "INVALID_REQUEST" || s === "SERVER_ERROR") return "Failure";
@@ -967,13 +1075,17 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
   private getAllowedCardNetworks(): string[] {
     const config = getConfig();
-    const allowedNetworksEnv = config.allowedCardNetworks || "VISA,MASTERCARD,AMEX";
-    return allowedNetworksEnv.split(",").map((network: string) => network.trim());
+    const allowedNetworksEnv =
+      config.allowedCardNetworks || "VISA,MASTERCARD,AMEX";
+    return allowedNetworksEnv
+      .split(",")
+      .map((network: string) => network.trim());
   }
 
   private getAllowedPaymentTypes(): string[] {
     const config = getConfig();
-    const allowedPaymentTypesEnv = config.allowedPaymentTypes || "PANENTRY,CLICKTOPAY,GOOGLEPAY,APPLEPAY";
+    const allowedPaymentTypesEnv =
+      config.allowedPaymentTypes || "PANENTRY,CLICKTOPAY,GOOGLEPAY,APPLEPAY";
     return allowedPaymentTypesEnv.split(",").map((type: string) => type.trim());
   }
 }

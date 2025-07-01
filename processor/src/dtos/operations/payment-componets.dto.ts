@@ -39,4 +39,6 @@ export const SupportedPaymentComponentsSchema = Type.Object({
   components: Type.Array(SupportedPaymentComponentsData),
 });
 
-export type SupportedPaymentComponentsSchemaDTO = Static<typeof SupportedPaymentComponentsSchema>;
+export type SupportedPaymentComponentsSchemaDTO = Static<
+  typeof SupportedPaymentComponentsSchema
+>;

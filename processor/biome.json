@@ -9,7 +9,6 @@
     "includes": ["src/**/*.ts", "src/**/*.json", "src/**/*.yaml"]
   },
   "formatter": {
-    "lineWidth": 120,
     "enabled": true,
     "indentStyle": "space"
   },

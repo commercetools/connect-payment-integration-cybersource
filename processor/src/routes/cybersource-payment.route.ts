@@ -103,7 +103,9 @@ export async function cybersourcePaymentRoutes(
 
   fastify.get<{
     Body: Record<string, unknown>;
-    Reply: { received: boolean; timestamp: number; dateTime: string } | ErrorResponseDTO;
+    Reply:
+      | { received: boolean; timestamp: number; dateTime: string }
+      | ErrorResponseDTO;
     Querystring: {
       healthCheck?: string;
       [key: string]: string | undefined;
@@ -146,7 +148,9 @@ export async function cybersourcePaymentRoutes(
 
   fastify.post<{
     Body: Record<string, unknown>;
-    Reply: { received: boolean; timestamp: number; dateTime: string } | ErrorResponseDTO;
+    Reply:
+      | { received: boolean; timestamp: number; dateTime: string }
+      | ErrorResponseDTO;
   }>(
     "/webhooks/notifications",
     {
@@ -181,7 +185,9 @@ export async function cybersourcePaymentRoutes(
 
   fastify.post<{
     Body: Record<string, unknown>;
-    Reply: { received: boolean; timestamp: number; dateTime: string } | ErrorResponseDTO;
+    Reply:
+      | { received: boolean; timestamp: number; dateTime: string }
+      | ErrorResponseDTO;
   }>(
     "/webhooks/process",
     {
@@ -243,10 +249,17 @@ export async function cybersourcePaymentRoutes(
           "Processing capture context request",
         );
 
-        const captureContext = await opts.paymentService.actionGetUnifiedCheckoutCaptureContext(request.body);
+        const captureContext =
+          await opts.paymentService.actionGetUnifiedCheckoutCaptureContext(
+            request.body,
+          );
         return reply.status(200).send({ captureContext });
       } catch (error) {
-        return handleRouteError(error, reply, "getting unified capture context");
+        return handleRouteError(
+          error,
+          reply,
+          "getting unified capture context",
+        );
       }
     },
   );
@@ -280,7 +293,10 @@ export async function cybersourcePaymentRoutes(
           "Processing capture context request",
         );
 
-        const captureContext = await opts.paymentService.actionGetCheckoutCaptureContext(request.body);
+        const captureContext =
+          await opts.paymentService.actionGetCheckoutCaptureContext(
+            request.body,
+          );
         return reply.status(200).send({ captureContext });
       } catch (error) {
         return handleRouteError(error, reply, "getting capture context");
@@ -306,7 +322,9 @@ export async function cybersourcePaymentRoutes(
     },
     async (request, reply) => {
       try {
-        const payment = await opts.paymentService.createCommercetoolsPayment(request.body.transientToken);
+        const payment = await opts.paymentService.createCommercetoolsPayment(
+          request.body.transientToken,
+        );
 
         return reply.status(200).send({ payment });
       } catch (error) {
@@ -351,7 +369,11 @@ export async function cybersourcePaymentRoutes(
 
         return reply.status(200).send({ payment });
       } catch (error) {
-        return handleRouteError(error, reply, "processing payment authorization");
+        return handleRouteError(
+          error,
+          reply,
+          "processing payment authorization",
+        );
       }
     },
   );
