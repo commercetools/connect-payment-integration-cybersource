@@ -1,5 +1,5 @@
 import "@fastify/request-context";
-import {
+import type {
 	ContextData,
 	SessionContextData,
 } from "./libs/fastify/context/context";
