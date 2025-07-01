@@ -534,6 +534,15 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	): Promise<PaymentProviderModificationResponse> {
 		try {
 			const payment = request.payment;
+
+			const chargeTransaction = payment.transactions.find(
+				(transaction) => transaction.type === "Charge",
+			);
+
+			if (!chargeTransaction?.interactionId) {
+				throw new Error("No charge transaction found to refund");
+			}
+
 			const refundRequest = {
 				clientReferenceInformation: {
 					code: payment.id,
@@ -555,7 +564,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const response =
 				await this.cybersourceClient.post<CybersourcePaymentResponse>(
-					`/pts/v2/payments/${payment.interfaceId}/refunds`,
+					`/pts/v2/payments/${chargeTransaction.interactionId}/refunds`,
 					refundRequest,
 				);
 
@@ -612,11 +621,13 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 					};
 				};
 				if (
-					cybersourceError.details?.reason === "TRANSACTION_ALREADY_REFUNDED"
+					cybersourceError.details?.reason === "TRANSACTION_ALREADY_REFUNDED" ||
+					cybersourceError.details?.reason ===
+						"TRANSACTION_ALREADY_REVERSED_OR_SETTLED"
 				) {
 					const customError = new Error(
 						cybersourceError.details.message ||
-							"The transaction has already been refunded.",
+							"The transaction has already been refunded or settled.",
 					);
 					customError.name = "TransactionAlreadyRefunded";
 					throw customError;
