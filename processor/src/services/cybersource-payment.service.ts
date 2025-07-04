@@ -53,6 +53,8 @@ export type CybersourcePaymentServiceOptions = {
 	cybersourceClient?: CybersourceClient;
 };
 
+const CYBER_SOURCE_CLIENT_REFERENCE_CODE = "TC50171_3";
+
 export default class CybersourcePaymentService extends AbstractPaymentService {
 	private readonly cybersourceClient: CybersourceClient;
 
@@ -214,12 +216,12 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				async () => {
 					/*
 					 * This check verifies if the Cybersource API is accessible
-					 * by making a request to the payments options endpoint.
+					 * by making a request to the payment options endpoint.
 					 */
 
 					const body = {
 						clientReferenceInformation: {
-							code: "TC50171_3",
+							code: CYBER_SOURCE_CLIENT_REFERENCE_CODE,
 						},
 						processingInformation: {
 							actionList: ["AP_OPTIONS"],
@@ -439,7 +441,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const voidRequest = {
 				clientReferenceInformation: {
-					code: "TC50171_3",
+					code: CYBER_SOURCE_CLIENT_REFERENCE_CODE,
 				},
 				orderInformation: {
 					amountDetails: {
@@ -611,7 +613,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				"Failed to refund payment",
 			);
 
-			// Handle specific Cybersource errors
 			if (
 				error &&
 				typeof error === "object" &&
@@ -638,7 +639,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 					customError.name = "TransactionAlreadyRefunded";
 					throw customError;
 				}
-				// Re-throw other Cybersource errors with their original details
 				throw error;
 			}
 
@@ -654,9 +654,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		}
 
 		const [, payloadBase64] = transientToken.split(".");
-		const payload = JSON.parse(atob(payloadBase64));
-
-		return payload;
+		return JSON.parse(atob(payloadBase64));
 	}
 
 	async authorizeCybersourcePayment(
@@ -697,7 +695,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 		const body = {
 			clientReferenceInformation: {
-				code: "TC50171_3",
+				code: CYBER_SOURCE_CLIENT_REFERENCE_CODE,
 			},
 			orderInformation: {
 				amountDetails: {
