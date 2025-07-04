@@ -11,7 +11,6 @@ import {
 	ProcessPaymentResponseSchema,
 } from "../dtos/cybersource/cybersource-payment.dto";
 import { appLogger } from "../payment-sdk";
-import { handleRouteError } from "../utils/error-handler";
 
 export async function cybersourcePaymentRoutes(
 	fastify: FastifyInstance,
@@ -40,15 +39,11 @@ export async function cybersourcePaymentRoutes(
 			preHandler: [opts.sessionQueryParamAuthHook.authenticate()],
 		},
 		async (request, reply) => {
-			try {
-				const result = await opts.paymentService.confirmPayment({
-					paymentReference: request.query.paymentReference,
-				});
+			const result = await opts.paymentService.confirmPayment({
+				paymentReference: request.query.paymentReference,
+			});
 
-				return reply.status(200).send(result);
-			} catch (error) {
-				return handleRouteError(error, reply, "processing payment details");
-			}
+			return reply.status(200).send(result);
 		},
 	);
 
@@ -86,8 +81,6 @@ export async function cybersourcePaymentRoutes(
 
 				return reply.status(200).send({ received: true });
 			} catch (error) {
-				// Log the error using our centralized classification but return 200
-				// to prevent Cybersource from retrying
 				appLogger.error(
 					{
 						error: error instanceof Error ? error.message : "Unknown error",
@@ -239,28 +232,20 @@ export async function cybersourcePaymentRoutes(
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 		},
 		async (request, reply) => {
-			try {
-				appLogger.info(
-					{
-						totalAmount: request.body.totalAmount,
-						currency: request.body.currency,
-						country: request.body.country,
-					},
-					"Processing capture context request",
-				);
+			appLogger.info(
+				{
+					totalAmount: request.body.totalAmount,
+					currency: request.body.currency,
+					country: request.body.country,
+				},
+				"Processing capture context request",
+			);
 
-				const captureContext =
-					await opts.paymentService.actionGetUnifiedCheckoutCaptureContext(
-						request.body,
-					);
-				return reply.status(200).send({ captureContext });
-			} catch (error) {
-				return handleRouteError(
-					error,
-					reply,
-					"getting unified capture context",
+			const captureContext =
+				await opts.paymentService.actionGetUnifiedCheckoutCaptureContext(
+					request.body,
 				);
-			}
+			return reply.status(200).send({ captureContext });
 		},
 	);
 
@@ -283,24 +268,18 @@ export async function cybersourcePaymentRoutes(
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 		},
 		async (request, reply) => {
-			try {
-				appLogger.info(
-					{
-						totalAmount: request.body.totalAmount,
-						currency: request.body.currency,
-						country: request.body.country,
-					},
-					"Processing capture context request",
-				);
+			appLogger.info(
+				{
+					totalAmount: request.body.totalAmount,
+					currency: request.body.currency,
+					country: request.body.country,
+				},
+				"Processing capture context request",
+			);
 
-				const captureContext =
-					await opts.paymentService.actionGetCheckoutCaptureContext(
-						request.body,
-					);
-				return reply.status(200).send({ captureContext });
-			} catch (error) {
-				return handleRouteError(error, reply, "getting capture context");
-			}
+			const captureContext =
+				await opts.paymentService.actionGetCheckoutCaptureContext(request.body);
+			return reply.status(200).send({ captureContext });
 		},
 	);
 
@@ -321,15 +300,11 @@ export async function cybersourcePaymentRoutes(
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 		},
 		async (request, reply) => {
-			try {
-				const payment = await opts.paymentService.createCommercetoolsPayment(
-					request.body.transientToken,
-				);
+			const payment = await opts.paymentService.createCommercetoolsPayment(
+				request.body.transientToken,
+			);
 
-				return reply.status(200).send({ payment });
-			} catch (error) {
-				return handleRouteError(error, reply, "processing payment");
-			}
+			return reply.status(200).send({ payment });
 		},
 	);
 
@@ -350,31 +325,23 @@ export async function cybersourcePaymentRoutes(
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 		},
 		async (request, reply) => {
-			try {
-				appLogger.info(
-					{
-						transientToken: "***",
-						captureContentToken: "***",
-						hasBillTo: !!request.body.billTo,
-						hasShipTo: !!request.body.shipTo,
-					},
-					"Processing payment request",
-				);
+			appLogger.info(
+				{
+					transientToken: "***",
+					captureContentToken: "***",
+					hasBillTo: !!request.body.billTo,
+					hasShipTo: !!request.body.shipTo,
+				},
+				"Processing payment request",
+			);
 
-				const payment = await opts.paymentService.createCommercetoolsPayment(
-					request.body.captureContentToken,
-					request.body.billTo,
-					request.body.shipTo,
-				);
+			const payment = await opts.paymentService.createCommercetoolsPayment(
+				request.body.captureContentToken,
+				request.body.billTo,
+				request.body.shipTo,
+			);
 
-				return reply.status(200).send({ payment });
-			} catch (error) {
-				return handleRouteError(
-					error,
-					reply,
-					"processing payment authorization",
-				);
-			}
+			return reply.status(200).send({ payment });
 		},
 	);
 }

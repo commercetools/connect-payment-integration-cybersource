@@ -18,7 +18,6 @@ import {
 	type StatusResponseSchemaDTO,
 } from "../dtos/operations/status.dto";
 import type { ModifyPayment } from "../services/types/operation.type";
-import { handleRouteError } from "../utils/error-handler";
 
 export const operationsRoute = async (
 	fastify: FastifyInstance,
@@ -37,12 +36,8 @@ export const operationsRoute = async (
 			},
 		},
 		async (_, reply) => {
-			try {
-				const config = await opts.paymentService.config();
-				reply.code(200).send(config);
-			} catch (error) {
-				return handleRouteError(error, reply, "getting payment configuration");
-			}
+			const config = await opts.paymentService.config();
+			reply.code(200).send(config);
 		},
 	);
 
@@ -59,12 +54,8 @@ export const operationsRoute = async (
 			},
 		},
 		async (_, reply) => {
-			try {
-				const status = await opts.paymentService.status();
-				reply.code(200).send(status);
-			} catch (error) {
-				return handleRouteError(error, reply, "getting payment status");
-			}
+			const status = await opts.paymentService.status();
+			reply.code(200).send(status);
 		},
 	);
 
@@ -81,17 +72,8 @@ export const operationsRoute = async (
 			},
 		},
 		async (_, reply) => {
-			try {
-				const result =
-					await opts.paymentService.getSupportedPaymentComponents();
-				reply.code(200).send(result);
-			} catch (error) {
-				return handleRouteError(
-					error,
-					reply,
-					"getting supported payment components",
-				);
-			}
+			const result = await opts.paymentService.getSupportedPaymentComponents();
+			reply.code(200).send(result);
 		},
 	);
 
@@ -127,20 +109,16 @@ export const operationsRoute = async (
 			},
 		},
 		async (request, reply) => {
-			try {
-				const { id } = request.params;
+			const { id } = request.params;
 
-				const options: ModifyPayment = {
-					paymentId: id,
-					data: request.body,
-				};
+			const options: ModifyPayment = {
+				paymentId: id,
+				data: request.body,
+			};
 
-				const resp = await opts.paymentService.modifyPayment(options);
+			const resp = await opts.paymentService.modifyPayment(options);
 
-				return reply.status(200).send(resp);
-			} catch (error) {
-				return handleRouteError(error, reply, "modifying payment");
-			}
+			return reply.status(200).send(resp);
 		},
 	);
 };
