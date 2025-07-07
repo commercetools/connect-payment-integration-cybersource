@@ -17,7 +17,6 @@ import type {
 	TErrorResponse,
 } from "./dtos/error.dto";
 import type { ErrorResponseDTO } from "../../dtos/cybersource/cybersource-payment.dto";
-import { PaymentError } from "./payment-error";
 
 // Cybersource-specific error classification constants
 const CYBERSOURCE_REQUIRED_FIELDS = [
@@ -403,11 +402,6 @@ export const errorHandler = (
 	req: FastifyRequest,
 	reply: FastifyReply,
 ) => {
-	// Handle PaymentError (custom errors from routes)
-	if (error instanceof PaymentError) {
-		return handleCybersourceError(error, reply);
-	}
-
 	// Handle Cybersource payment-specific errors
 	if (isCybersourcePaymentError(error)) {
 		return handleCybersourceError(error, reply);
@@ -445,25 +439,22 @@ export const errorHandler = (
 
 const handleCybersourceError = (error: Error, reply: FastifyReply) => {
 	const classification = classifyError(error);
-	const context = error instanceof PaymentError ? error.context : undefined;
 
 	if (classification.isClientError) {
 		log.warn(
-			`Client error: ${classification.error}${context ? ` while ${context}` : ""}`,
+			`Client error: ${classification.error}`,
 			{
 				error: error.message,
 				errorName: error.name,
-				context,
 				statusCode: classification.statusCode,
 			},
 		);
 	} else {
 		log.error(
-			`Server error: ${classification.error}${context ? ` while ${context}` : ""}`,
+			`Server error: ${classification.error}`,
 			{
 				error: error.message,
 				errorName: error.name,
-				context,
 				stack: error.stack,
 				statusCode: classification.statusCode,
 			},
