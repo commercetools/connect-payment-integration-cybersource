@@ -215,7 +215,10 @@ export default abstract class AbstractPaymentService {
 	) {
 		switch (transactionType) {
 			case "CancelAuthorization": {
-				return await this.cancelPayment({ payment, merchantReference });
+				return await this.cancelPayment({
+					payment,
+					merchantReference,
+				});
 			}
 			case "Charge": {
 				return await this.capturePayment({

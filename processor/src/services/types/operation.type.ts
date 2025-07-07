@@ -16,6 +16,7 @@ export type CapturePaymentRequest = {
 export type CancelPaymentRequest = {
 	payment: Payment;
 	merchantReference?: string;
+	reason?: string;
 };
 
 export type RefundPaymentRequest = {

@@ -1,5 +1,7 @@
 import { Type } from "@sinclair/typebox";
 import type { FastifyInstance, FastifyPluginOptions } from "fastify";
+import type { ErrorResponseDTO } from "../dtos/cybersource/cybersource-payment.dto";
+import { ErrorResponseSchema } from "../dtos/cybersource/cybersource-payment.dto";
 import {
 	ConfigResponseSchema,
 	type ConfigResponseSchemaDTO,
@@ -21,13 +23,15 @@ export const operationsRoute = async (
 	fastify: FastifyInstance,
 	opts: FastifyPluginOptions,
 ) => {
-	fastify.get<{ Reply: ConfigResponseSchemaDTO }>(
+	fastify.get<{ Reply: ConfigResponseSchemaDTO | ErrorResponseDTO }>(
 		"/config",
 		{
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 			schema: {
 				response: {
 					200: ConfigResponseSchema,
+					400: ErrorResponseSchema,
+					500: ErrorResponseSchema,
 				},
 			},
 		},
@@ -37,13 +41,15 @@ export const operationsRoute = async (
 		},
 	);
 
-	fastify.get<{ Reply: StatusResponseSchemaDTO }>(
+	fastify.get<{ Reply: StatusResponseSchemaDTO | ErrorResponseDTO }>(
 		"/status",
 		{
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 			schema: {
 				response: {
 					200: StatusResponseSchema,
+					400: ErrorResponseSchema,
+					500: ErrorResponseSchema,
 				},
 			},
 		},
@@ -60,6 +66,8 @@ export const operationsRoute = async (
 			schema: {
 				response: {
 					200: SupportedPaymentComponentsSchema,
+					400: ErrorResponseSchema,
+					500: ErrorResponseSchema,
 				},
 			},
 		},
@@ -71,12 +79,18 @@ export const operationsRoute = async (
 
 	fastify.post<{
 		Body: PaymentIntentRequestSchemaDTO;
-		Reply: PaymentIntentResponseSchemaDTO;
+		Reply: PaymentIntentResponseSchemaDTO | ErrorResponseDTO;
 		Params: { id: string };
 	}>(
 		"/payment-intents/:id",
 		{
-			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
+			preHandler: [
+				opts.oauth2AuthHook.authenticate(),
+				opts.authorizationHook.authorize(
+					"manage_project",
+					"manage_checkout_payment_intents",
+				),
+			],
 			schema: {
 				params: {
 					$id: "paramsSchema",
@@ -89,6 +103,8 @@ export const operationsRoute = async (
 				body: PaymentIntentRequestSchema,
 				response: {
 					200: PaymentIntentResponseSchema,
+					400: ErrorResponseSchema,
+					500: ErrorResponseSchema,
 				},
 			},
 		},

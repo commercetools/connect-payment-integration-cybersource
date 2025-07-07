@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
 	type Cart,
 	type CommercetoolsCartService,
@@ -8,20 +9,10 @@ import {
 	type TransactionState,
 	type TransactionType,
 } from "@commercetools/connect-payments-sdk";
-import type {
-	CancelPaymentRequest,
-	CapturePaymentRequest,
-	ConfigResponse,
-	ModifyPayment,
-	PaymentProviderModificationResponse,
-	RefundPaymentRequest,
-	StatusResponse,
-} from "./types/operation.type";
-import {
-	type PaymentIntentResponseSchemaDTO,
-	PaymentModificationStatus,
-} from "../dtos/operations/payment-intents.dto";
+import type { PaymentAmount } from "@commercetools/connect-payments-sdk/dist/commercetools/types/payment.type";
 import packageJSON from "../../package.json";
+import { getConfig } from "../config/config";
+import { CybersourceClient } from "../config/cybersource.client";
 import type {
 	CaptureContextAmountDetailsSchemaType,
 	CybersourceCaptureContext,
@@ -31,29 +22,38 @@ import type {
 	PaymentResponseDTO,
 	ProcessPaymentRequestDTO,
 } from "../dtos/cybersource/cybersource-payment.dto";
-
-import AbstractPaymentService from "./abstract-payment.service";
-import { getConfig } from "../config/config";
-import { appLogger, paymentSDK } from "../payment-sdk";
-import { randomUUID } from "node:crypto";
+import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
+import {
+	type PaymentIntentResponseSchemaDTO,
+	PaymentModificationStatus,
+} from "../dtos/operations/payment-intents.dto";
 import type {
 	TransactionDraftDTO,
 	TransactionResponseDTO,
 } from "../dtos/operations/transaction.dto";
-import { CybersourceClient } from "../config/cybersource.client";
-
 import {
 	getCartIdFromContext,
 	getPaymentInterfaceFromContext,
 } from "../libs/fastify/context/context";
-import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
-import type { PaymentAmount } from "@commercetools/connect-payments-sdk/dist/commercetools/types/payment.type";
+import { appLogger, paymentSDK } from "../payment-sdk";
+import AbstractPaymentService from "./abstract-payment.service";
+import type {
+	CancelPaymentRequest,
+	CapturePaymentRequest,
+	ConfigResponse,
+	ModifyPayment,
+	PaymentProviderModificationResponse,
+	RefundPaymentRequest,
+	StatusResponse,
+} from "./types/operation.type";
 
 export type CybersourcePaymentServiceOptions = {
 	ctCartService: CommercetoolsCartService;
 	ctPaymentService: CommercetoolsPaymentService;
 	cybersourceClient?: CybersourceClient;
 };
+
+const CYBER_SOURCE_CLIENT_REFERENCE_CODE = "TC50171_3";
 
 export default class CybersourcePaymentService extends AbstractPaymentService {
 	private readonly cybersourceClient: CybersourceClient;
@@ -216,12 +216,12 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				async () => {
 					/*
 					 * This check verifies if the Cybersource API is accessible
-					 * by making a request to the payments options endpoint.
+					 * by making a request to the payment options endpoint.
 					 */
 
 					const body = {
 						clientReferenceInformation: {
-							code: "TC50171_3",
+							code: CYBER_SOURCE_CLIENT_REFERENCE_CODE,
 						},
 						processingInformation: {
 							actionList: ["AP_OPTIONS"],
@@ -392,9 +392,39 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			};
 		} catch (error: unknown) {
 			appLogger.error(
-				{ error: error instanceof Error ? error.message : "Unknown error" },
+				{
+					error: error instanceof Error ? error.message : "Unknown error",
+				},
 				"Failed to capture payment",
 			);
+
+			if (
+				error &&
+				typeof error === "object" &&
+				"name" in error &&
+				error.name === "CybersourceError"
+			) {
+				const cybersourceError = error as {
+					name: string;
+					details?: {
+						reason?: string;
+						message?: string;
+						status?: string;
+					};
+				};
+				if (
+					cybersourceError.details?.reason === "TRANSACTION_ALREADY_SETTLED"
+				) {
+					const customError = new Error(
+						cybersourceError.details.message ||
+							"The transaction has already been settled.",
+					);
+					customError.name = "TransactionAlreadySettled";
+					throw customError;
+				}
+				throw error;
+			}
+
 			throw new Error("Unable to capture payment with Cybersource");
 		}
 	}
@@ -404,9 +434,14 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	): Promise<PaymentProviderModificationResponse> {
 		try {
 			const payment = request.payment;
+
+			const interactionId = payment.transactions.find(
+				(transaction) => transaction.type === "Authorization",
+			)?.interactionId;
+
 			const voidRequest = {
 				clientReferenceInformation: {
-					code: "test_void",
+					code: CYBER_SOURCE_CLIENT_REFERENCE_CODE,
 				},
 				orderInformation: {
 					amountDetails: {
@@ -414,6 +449,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 						currency: payment.amountPlanned.currencyCode,
 					},
 				},
+				reason: request.reason,
 			};
 
 			appLogger.info(
@@ -425,7 +461,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const response =
 				await this.cybersourceClient.post<CybersourcePaymentResponse>(
-					`/pts/v2/payments/${payment.interfaceId}/voids`,
+					`/pts/v2/payments/${interactionId}/reversals`,
+					voidRequest,
 				);
 
 			appLogger.info(
@@ -445,7 +482,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				id: payment.id,
 				pspReference: response.data.id,
 				transaction: {
-					type: "Void",
+					type: "CancelAuthorization",
 					amount: payment.amountPlanned,
 					state: paymentStatus,
 					interactionId: response.data.id,
@@ -458,9 +495,42 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			};
 		} catch (error: unknown) {
 			appLogger.error(
-				{ error: error instanceof Error ? error.message : "Unknown error" },
+				{
+					error: error instanceof Error ? error.message : "Unknown error",
+				},
 				"Failed to cancel payment",
 			);
+
+			// Handle specific Cybersource errors
+			if (
+				error &&
+				typeof error === "object" &&
+				"name" in error &&
+				error.name === "CybersourceError"
+			) {
+				const cybersourceError = error as {
+					name: string;
+					details?: {
+						reason?: string;
+						message?: string;
+						status?: string;
+					};
+				};
+				if (
+					cybersourceError.details?.reason ===
+					"TRANSACTION_ALREADY_REVERSED_OR_SETTLED"
+				) {
+					const customError = new Error(
+						cybersourceError.details.message ||
+							"The transaction has already been settled or reversed.",
+					);
+					customError.name = "TransactionAlreadyReversedOrSettled";
+					throw customError;
+				}
+				// Re-throw other Cybersource errors with their original details
+				throw error;
+			}
+
 			throw new Error("Unable to cancel payment with Cybersource");
 		}
 	}
@@ -470,6 +540,15 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	): Promise<PaymentProviderModificationResponse> {
 		try {
 			const payment = request.payment;
+
+			const chargeTransaction = payment.transactions.find(
+				(transaction) => transaction.type === "Charge",
+			);
+
+			if (!chargeTransaction?.interactionId) {
+				throw new Error("No charge transaction found to refund");
+			}
+
 			const refundRequest = {
 				clientReferenceInformation: {
 					code: payment.id,
@@ -491,7 +570,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const response =
 				await this.cybersourceClient.post<CybersourcePaymentResponse>(
-					`/pts/v2/payments/${payment.interfaceId}/refunds`,
+					`/pts/v2/payments/${chargeTransaction.interactionId}/refunds`,
 					refundRequest,
 				);
 
@@ -528,9 +607,41 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			};
 		} catch (error: unknown) {
 			appLogger.error(
-				{ error: error instanceof Error ? error.message : "Unknown error" },
+				{
+					error: error instanceof Error ? error.message : "Unknown error",
+				},
 				"Failed to refund payment",
 			);
+
+			if (
+				error &&
+				typeof error === "object" &&
+				"name" in error &&
+				error.name === "CybersourceError"
+			) {
+				const cybersourceError = error as {
+					name: string;
+					details?: {
+						reason?: string;
+						message?: string;
+						status?: string;
+					};
+				};
+				if (
+					cybersourceError.details?.reason === "TRANSACTION_ALREADY_REFUNDED" ||
+					cybersourceError.details?.reason ===
+						"TRANSACTION_ALREADY_REVERSED_OR_SETTLED"
+				) {
+					const customError = new Error(
+						cybersourceError.details.message ||
+							"The transaction has already been refunded or settled.",
+					);
+					customError.name = "TransactionAlreadyRefunded";
+					throw customError;
+				}
+				throw error;
+			}
+
 			throw new Error("Unable to refund payment with Cybersource");
 		}
 	}
@@ -543,9 +654,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		}
 
 		const [, payloadBase64] = transientToken.split(".");
-		const payload = JSON.parse(atob(payloadBase64));
-
-		return payload;
+		return JSON.parse(atob(payloadBase64));
 	}
 
 	async authorizeCybersourcePayment(
@@ -586,7 +695,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 		const body = {
 			clientReferenceInformation: {
-				code: "TC50171_3",
+				code: CYBER_SOURCE_CLIENT_REFERENCE_CODE,
 			},
 			orderInformation: {
 				amountDetails: {
@@ -681,7 +790,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			return ctPayment;
 		} catch (error) {
 			appLogger.error(
-				{ error: error instanceof Error ? error.message : "Unknown error" },
+				{
+					error: error instanceof Error ? error.message : "Unknown error",
+				},
 				"Failed to create commercetools payment",
 			);
 			// Preserve the original error message instead of throwing a generic one
@@ -792,7 +903,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			return { redirectUrl: returnUrl };
 		} catch (error: unknown) {
 			appLogger.error(
-				{ error: error instanceof Error ? error.message : "Unknown error" },
+				{
+					error: error instanceof Error ? error.message : "Unknown error",
+				},
 				"Failed to confirm payment",
 			);
 			throw new Error("Unable to confirm payment with Cybersource");

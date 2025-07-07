@@ -37,3 +37,5 @@ export const config = {
 export const getConfig = () => {
 	return config;
 };
+
+export type ConfigType = typeof config;

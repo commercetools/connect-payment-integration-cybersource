@@ -1,13 +1,13 @@
 {
-  "name": "payment-integration-template",
+  "name": "payment-integration-connect-cybersource",
   "version": "0.0.1",
-  "description": "Payment provider integration template",
+  "description": "Payment provider for Cybersource integration with Composable Commerce",
   "main": "dist/server.js",
   "scripts": {
     "start": "node dist/main.js",
     "start:dev": "node_modules/.bin/nodemon -q dist/main.js",
-    "lint": "prettier --check \"**/**/*.{ts,js,json}\" && eslint src test",
-    "format": "prettier --write \"**/**/*.{ts,js,json}\" && eslint --fix src test",
+    "lint": "biome check \"**/*.{ts,js,json}\"",
+    "format": "biome format --write",
     "build": "rm -rf /dist && tsc",
     "dev": "ts-node src/main.ts",
     "watch": "nodemon --watch \"src/**\" --ext \"ts,json\" --ignore \"src/**/*.spec.ts\" --exec \"ts-node src/main.ts\"",
@@ -37,30 +37,14 @@
     "fastify-plugin": "5.0.1"
   },
   "devDependencies": {
-    "@eslint/compat": "^1.2.7",
-    "@eslint/eslintrc": "^3.3.0",
-    "@eslint/js": "^9.22.0",
+    "@biomejs/biome": "2.0.6",
     "@jest/globals": "29.7.0",
     "@types/jest": "29.5.14",
     "@types/node": "22.13.10",
-    "@typescript-eslint/eslint-plugin": "8.26.1",
-    "@typescript-eslint/parser": "8.26.1",
-    "eslint": "9.22.0",
-    "eslint-config-prettier": "10.1.1",
-    "eslint-plugin-jest": "28.11.0",
-    "eslint-plugin-prettier": "5.2.3",
-    "eslint-plugin-unused-imports": "4.1.4",
     "globals": "^16.0.0",
     "jest": "29.7.0",
-    "msw": "2.7.3",
-    "node-fetch": "3.3.2",
     "nodemon": "3.1.9",
-    "prettier": "3.5.3",
     "ts-jest": "29.2.6",
-    "ts-node": "10.9.2",
     "typescript": "5.8.2"
-  },
-  "overrides": {
-    "path-to-regexp": "3.3.0"
   }
 }
