@@ -199,4 +199,4 @@ This will provide you with a public HTTPS URL that you can use for testing. The 
 until ssh srv.us -R 1:localhost:3000; do echo Restarting…; done
 ```
 
-4. Update your vite.config.ts with the provided host URL from srv.us in the allowedHosts configuration.
+4. Update your vite.config.mjs with the provided host URL from srv.us in the allowedHosts configuration.

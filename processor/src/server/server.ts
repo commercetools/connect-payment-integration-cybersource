@@ -44,10 +44,12 @@ export const setupFastify = async () => {
 	// Register context plugin
 	await server.register(requestContextPlugin);
 
-	// Auto-load all plugins from the plugins directory
-	await server.register(autoLoad, {
-		dir: join(__dirname, "plugins"),
-	});
+	// Auto-load all plugins from the plugins directory, except in test mode
+	if (process.env.NODE_ENV !== "test") {
+		await server.register(autoLoad, {
+			dir: join(__dirname, "plugins"),
+		});
+	}
 
 	return server;
 };
