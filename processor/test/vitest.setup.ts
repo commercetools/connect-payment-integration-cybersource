@@ -1,6 +1,3 @@
-import * as dotenv from "dotenv";
-
-
 // Set test environment
 process.env.NODE_ENV = "test";
 
