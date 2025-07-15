@@ -1,0 +1,8 @@
+{
+  "makefile.configureOnOpen": true,
+  "editor.codeActionsOnSave": {
+    "source.organizeImports.biome": "explicit",
+    "source.fixAll.biome": "explicit",
+    "source.removeUnusedImports": "explicit"
+  }
+}
