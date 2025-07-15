@@ -61,6 +61,12 @@ jobs:
         working-directory: ./enabler
         continue-on-error: true
 
+      - name: Enabler - Generate Coverage
+        id: enabler-coverage
+        run: npm run coverage
+        working-directory: ./enabler
+        continue-on-error: true
+
       - name: Enabler - Build Check
         id: enabler-build
         run: npm run build
@@ -76,6 +82,14 @@ jobs:
           flags: processor
           fail_ci_if_error: false
 
+      - name: Upload Enabler Coverage
+        uses: codecov/codecov-action@v4
+        if: steps.enabler-coverage.outcome == 'success'
+        with:
+          directory: ./enabler/coverage
+          flags: enabler
+          fail_ci_if_error: false
+
       # Generate Test Summary Comment
       - name: Comment Test Results on PR
         uses: actions/github-script@v7
@@ -85,6 +99,7 @@ jobs:
             const processorTest = '${{ steps.processor-test.outcome }}' === 'success' ? '✅' : '❌';
             const processorCoverage = '${{ steps.processor-coverage.outcome }}' === 'success' ? '✅' : '❌';
             const enablerTest = '${{ steps.enabler-test.outcome }}' === 'success' ? '✅' : '❌';
+            const enablerCoverage = '${{ steps.enabler-coverage.outcome }}' === 'success' ? '✅' : '❌';
             const enablerBuild = '${{ steps.enabler-build.outcome }}' === 'success' ? '✅' : '❌';
             
             const allPassed = [
@@ -92,6 +107,7 @@ jobs:
               '${{ steps.processor-test.outcome }}',
               '${{ steps.processor-coverage.outcome }}',
               '${{ steps.enabler-test.outcome }}',
+              '${{ steps.enabler-coverage.outcome }}',
               '${{ steps.enabler-build.outcome }}'
             ].every(outcome => outcome === 'success');
             
@@ -111,6 +127,7 @@ jobs:
             | Check | Status |
             |-------|--------|
             | Tests | ${enablerTest} |
+            | Coverage | ${enablerCoverage} |
             | Build | ${enablerBuild} |
             
             ---
@@ -142,5 +159,6 @@ jobs:
           steps.processor-test.outcome != 'success' ||
           steps.processor-coverage.outcome != 'success' ||
           steps.enabler-test.outcome != 'success' ||
+          steps.enabler-coverage.outcome != 'success' ||
           steps.enabler-build.outcome != 'success'
         run: exit 1
