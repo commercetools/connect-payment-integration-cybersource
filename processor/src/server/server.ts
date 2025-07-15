@@ -13,43 +13,43 @@ import { errorHandler } from "../libs/fastify/error-handler";
  * @returns
  */
 export const setupFastify = async () => {
-	// Create fastify server instance
-	const server = Fastify({
-		logger: {
-			level: config.loggerLevel,
-		},
-		genReqId: () => randomUUID().toString(),
-		requestIdLogLabel: "requestId",
-		requestIdHeader: "x-request-id",
-	});
+  // Create fastify server instance
+  const server = Fastify({
+    logger: {
+      level: config.loggerLevel,
+    },
+    genReqId: () => randomUUID().toString(),
+    requestIdLogLabel: "requestId",
+    requestIdHeader: "x-request-id",
+  });
 
-	// Setup error handler
-	server.setErrorHandler(errorHandler);
+  // Setup error handler
+  server.setErrorHandler(errorHandler);
 
-	// Enable CORS
-	await server.register(cors, {
-		allowedHeaders: [
-			"Content-Type",
-			"Authorization",
-			"X-Correlation-ID",
-			"X-Request-ID",
-			"X-Session-ID",
-		],
-		origin: "*",
-	});
+  // Enable CORS
+  await server.register(cors, {
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Correlation-ID",
+      "X-Request-ID",
+      "X-Session-ID",
+    ],
+    origin: "*",
+  });
 
-	// Add content type parser for the content type application/x-www-form-urlencoded
-	await server.register(fastifyFormBody);
+  // Add content type parser for the content type application/x-www-form-urlencoded
+  await server.register(fastifyFormBody);
 
-	// Register context plugin
-	await server.register(requestContextPlugin);
+  // Register context plugin
+  await server.register(requestContextPlugin);
 
-	// Auto-load all plugins from the plugins directory, except in test mode
-	if (process.env.NODE_ENV !== "test") {
-		await server.register(autoLoad, {
-			dir: join(__dirname, "plugins"),
-		});
-	}
+  // Auto-load all plugins from the plugins directory, except in test mode
+  if (process.env.NODE_ENV !== "test") {
+    await server.register(autoLoad, {
+      dir: join(__dirname, "plugins"),
+    });
+  }
 
-	return server;
+  return server;
 };

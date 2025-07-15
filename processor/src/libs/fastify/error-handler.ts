@@ -441,24 +441,18 @@ const handleCybersourceError = (error: Error, reply: FastifyReply) => {
 	const classification = classifyError(error);
 
 	if (classification.isClientError) {
-		log.warn(
-			`Client error: ${classification.error}`,
-			{
-				error: error.message,
-				errorName: error.name,
-				statusCode: classification.statusCode,
-			},
-		);
+		log.warn(`Client error: ${classification.error}`, {
+			error: error.message,
+			errorName: error.name,
+			statusCode: classification.statusCode,
+		});
 	} else {
-		log.error(
-			`Server error: ${classification.error}`,
-			{
-				error: error.message,
-				errorName: error.name,
-				stack: error.stack,
-				statusCode: classification.statusCode,
-			},
-		);
+		log.error(`Server error: ${classification.error}`, {
+			error: error.message,
+			errorName: error.name,
+			stack: error.stack,
+			statusCode: classification.statusCode,
+		});
 	}
 
 	const errorResponse: ErrorResponseDTO = {
