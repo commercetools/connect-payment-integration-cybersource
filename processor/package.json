@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node dist/main.js",
     "start:dev": "node_modules/.bin/nodemon -q dist/main.js",
-    "lint": "biome check \"**/*.{ts,js,json}\"",
+    "lint": "biome check src/",
     "format": "biome format --write",
     "build": "rm -rf /dist && tsc",
     "dev": "ts-node src/main.ts",

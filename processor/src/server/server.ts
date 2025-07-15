@@ -1,9 +1,9 @@
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import autoLoad from "@fastify/autoload";
 import cors from "@fastify/cors";
 import fastifyFormBody from "@fastify/formbody";
 import Fastify from "fastify";
-import { randomUUID } from "node:crypto";
-import { join } from "node:path";
 import { config } from "../config/config";
 import { requestContextPlugin } from "../libs/fastify/context/context";
 import { errorHandler } from "../libs/fastify/error-handler";

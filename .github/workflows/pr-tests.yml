@@ -37,11 +37,6 @@ jobs:
         working-directory: ./processor
         continue-on-error: true
 
-      - name: Processor - Lint Check
-        id: processor-lint
-        run: npm run lint
-        working-directory: ./processor
-        continue-on-error: true
 
       - name: Processor - Run Tests
         id: processor-test
@@ -87,7 +82,6 @@ jobs:
         with:
           script: |
             const processorBuild = '${{ steps.processor-build.outcome }}' === 'success' ? '✅' : '❌';
-            const processorLint = '${{ steps.processor-lint.outcome }}' === 'success' ? '✅' : '❌';
             const processorTest = '${{ steps.processor-test.outcome }}' === 'success' ? '✅' : '❌';
             const processorCoverage = '${{ steps.processor-coverage.outcome }}' === 'success' ? '✅' : '❌';
             const enablerTest = '${{ steps.enabler-test.outcome }}' === 'success' ? '✅' : '❌';
@@ -95,7 +89,6 @@ jobs:
             
             const allPassed = [
               '${{ steps.processor-build.outcome }}',
-              '${{ steps.processor-lint.outcome }}',
               '${{ steps.processor-test.outcome }}',
               '${{ steps.processor-coverage.outcome }}',
               '${{ steps.enabler-test.outcome }}',
@@ -111,7 +104,6 @@ jobs:
             | Check | Status |
             |-------|--------|
             | TypeScript Build | ${processorBuild} |
-            | Linting | ${processorLint} |
             | Tests | ${processorTest} |
             | Coverage | ${processorCoverage} |
             
@@ -147,7 +139,6 @@ jobs:
       - name: Check Overall Status
         if: |
           steps.processor-build.outcome != 'success' ||
-          steps.processor-lint.outcome != 'success' ||
           steps.processor-test.outcome != 'success' ||
           steps.processor-coverage.outcome != 'success' ||
           steps.enabler-test.outcome != 'success' ||

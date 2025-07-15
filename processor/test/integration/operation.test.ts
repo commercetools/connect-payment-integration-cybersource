@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp } from "../helpers/test-app";
 
 describe("Operation Routes Integration Tests", () => {
@@ -68,14 +68,14 @@ describe("Operation Routes Integration Tests", () => {
       payload: {
         amount: {
           currencyCode: "USD",
-          centAmount: 1000
+          centAmount: 1000,
         },
-        reference: "test-reference"
+        reference: "test-reference",
         // Missing required 'actions' field
       },
       headers: {
-        "content-type": "application/json"
-      }
+        "content-type": "application/json",
+      },
     });
 
     // Should return 400 due to validation error (missing required fields)
