@@ -12,6 +12,7 @@ export const mockAuthHooks = {
     }
   },
   
+  
   jwtAuthHook: {
     authenticate: () => async (request: any, _reply: any) => {
       // Mock successful JWT authentication
