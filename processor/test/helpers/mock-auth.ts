@@ -1,11 +1,9 @@
-import type { FastifyInstance } from "fastify";
-
 /**
  * Mock authentication hooks for testing
  */
 export const mockAuthHooks = {
   sessionHeaderAuthHook: {
-    authenticate: () => async (request: any, reply: any) => {
+    authenticate: () => async (request: any, _reply: any) => {
       // Mock successful session authentication
       request.sessionData = {
         sessionId: request.headers["x-session-id"] || "test-session-id",
@@ -15,7 +13,7 @@ export const mockAuthHooks = {
   },
   
   jwtAuthHook: {
-    authenticate: () => async (request: any, reply: any) => {
+    authenticate: () => async (request: any, _reply: any) => {
       // Mock successful JWT authentication
       request.user = {
         sub: "test-user",
@@ -26,7 +24,7 @@ export const mockAuthHooks = {
   },
   
   oauth2AuthHook: {
-    authenticate: () => async (request: any, reply: any) => {
+    authenticate: () => async (request: any, _reply: any) => {
       // Mock successful OAuth2 authentication
       request.user = {
         sub: "test-user",
@@ -36,7 +34,7 @@ export const mockAuthHooks = {
   },
   
   authorizationHook: {
-    authorize: (...scopes: string[]) => async (request: any, reply: any) => {
+    authorize: (...scopes: string[]) => async (request: any, _reply: any) => {
       // Mock successful authorization
       request.authorized = true;
       request.scopes = scopes;
@@ -93,7 +91,7 @@ export const mockPaymentService = {
     };
   },
   
-  modifyPayment: async (options: any) => {
+  modifyPayment: async (_options: any) => {
     return {
       outcome: "received"
     };
