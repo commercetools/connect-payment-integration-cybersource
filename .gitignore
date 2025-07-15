@@ -5,7 +5,7 @@
 /DO_NOT/
 CLAUDE.MD
 /.claude
-./vscode
+.vscode
 
 # Dependencies
 node_modules/
