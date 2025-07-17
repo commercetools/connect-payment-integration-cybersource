@@ -48,5 +48,19 @@ export default defineConfig(({ mode }) => {
 				fileName: (format) => `connector-enabler.${format}.js`,
 			},
 		},
+		test: {
+			environment: 'node',
+			setupFiles: ['./test/vitest.setup.ts'],
+			globals: true,
+			coverage: {
+				reporter: ['text', 'json', 'html'],
+				exclude: [
+					'node_modules/',
+					'test/',
+					'dist/',
+					'public/',
+				],
+			},
+		},
 	};
 });
