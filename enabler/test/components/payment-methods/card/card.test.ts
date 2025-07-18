@@ -1,0 +1,468 @@
+import { describe, test, expect, beforeEach, vi } from 'vitest';
+import { Card, CardBuilder } from '../../../../src/components/payment-methods/card/card';
+import { CybersourcePaymentSDK } from '../../../../src/cybersource-payment-s-d-k';
+import { PaymentMethod } from '../../../../src/payment-enabler/payment-enabler';
+import type { BaseOptions } from '../../../../src/payment-enabler/cybersource-payment-enabler';
+import type { ComponentOptions } from '../../../../src/payment-enabler/payment-enabler';
+
+// Mock the SDK
+vi.mock('../../../../src/cybersource-payment-s-d-k', () => ({
+  CybersourcePaymentSDK: vi.fn().mockImplementation(() => ({
+    init: vi.fn(),
+    getCaptureContext: vi.fn(),
+    isSessionActive: vi.fn(),
+    actionProcessPayment: vi.fn()
+  }))
+}));
+
+// Mock global objects and functions
+Object.defineProperty(global, 'document', {
+  value: {
+    querySelector: vi.fn(),
+    createElement: vi.fn(),
+    head: {
+      appendChild: vi.fn()
+    }
+  },
+  writable: true
+});
+
+Object.defineProperty(global, 'window', {
+  value: {
+    Flex: vi.fn().mockImplementation(() => ({
+      microform: vi.fn().mockReturnValue({
+        createField: vi.fn().mockReturnValue({
+          load: vi.fn(),
+          on: vi.fn()
+        }),
+        createToken: vi.fn()
+      })
+    }))
+  },
+  writable: true
+});
+
+global.atob = vi.fn();
+
+describe('CardBuilder', () => {
+  let baseOptions: BaseOptions;
+  let mockSdk: any;
+
+  beforeEach(() => {
+    mockSdk = new CybersourcePaymentSDK({ environment: 'test' });
+    
+    baseOptions = {
+      sdk: mockSdk,
+      processorUrl: 'https://test-processor.com',
+      sessionId: 'test-session-id',
+      environment: 'test',
+      onComplete: vi.fn(),
+      onError: vi.fn()
+    };
+    
+    vi.clearAllMocks();
+  });
+
+  describe('constructor', () => {
+    test('should initialize with base options', () => {
+      const builder = new CardBuilder(baseOptions);
+      expect(builder.componentHasSubmit).toBe(true);
+    });
+  });
+
+  describe('build', () => {
+    test('should build Card component', () => {
+      const builder = new CardBuilder(baseOptions);
+      const componentOptions: ComponentOptions = {
+        amount: '100.00',
+        currency: 'USD',
+        country: 'US'
+      };
+      
+      const card = builder.build(componentOptions);
+      
+      expect(card).toBeInstanceOf(Card);
+    });
+  });
+});
+
+describe('Card', () => {
+  let mockSdk: any;
+  let baseOptions: BaseOptions;
+  let componentOptions: ComponentOptions;
+  let card: Card;
+  let mockContainer: any;
+
+  beforeEach(() => {
+    mockSdk = new CybersourcePaymentSDK({ environment: 'test' });
+    
+    baseOptions = {
+      sdk: mockSdk,
+      processorUrl: 'https://test-processor.com',
+      sessionId: 'test-session-id',
+      environment: 'test',
+      onComplete: vi.fn(),
+      onError: vi.fn()
+    };
+    
+    componentOptions = {
+      amount: '100.00',
+      currency: 'USD',
+      country: 'US'
+    };
+
+    mockContainer = {
+      innerHTML: '',
+      querySelector: vi.fn()
+    };
+
+    vi.mocked(document.querySelector).mockReturnValue(mockContainer);
+    
+    card = new Card(baseOptions, componentOptions);
+    
+    vi.clearAllMocks();
+  });
+
+  describe('constructor', () => {
+    test('should initialize with PaymentMethod.card', () => {
+      expect(card.paymentMethod).toBe(PaymentMethod.card);
+    });
+  });
+
+  describe('mount', () => {
+    test('should mount to DOM element', async () => {
+      mockSdk.getCaptureContext.mockResolvedValue({
+        clientLibrary: 'https://test-lib.com',
+        clientLibraryIntegrity: 'test-hash',
+        captureContext: 'test-context'
+      });
+
+      global.atob = vi.fn().mockReturnValue('{"ctx":[{"data":{"clientLibrary":"https://test-lib.com","clientLibraryIntegrity":"test-hash"}}]}');
+
+      const mockScript = {
+        src: '',
+        integrity: '',
+        crossOrigin: '',
+        onload: null as any,
+        onerror: null as any
+      };
+
+      vi.mocked(document.createElement).mockReturnValue(mockScript);
+
+      // Mock the promise resolution for loading the script
+      const mountPromise = card.mount('#test-selector');
+      
+      // Simulate script loading
+      setTimeout(() => {
+        if (mockScript.onload) {
+          mockScript.onload();
+        }
+      }, 0);
+
+      await mountPromise;
+
+      expect(document.querySelector).toHaveBeenCalledWith('#test-selector');
+      expect(mockContainer.innerHTML).toContain('cybersource-microform-container');
+      expect(mockContainer.innerHTML).toContain('payment-form');
+      expect(mockContainer.innerHTML).toContain('cardholderName');
+      expect(mockContainer.innerHTML).toContain('number-container');
+      expect(mockContainer.innerHTML).toContain('expMonth');
+      expect(mockContainer.innerHTML).toContain('expYear');
+      expect(mockContainer.innerHTML).toContain('securityCode-container');
+    }, 10000);
+
+    test('should throw error if container not found', async () => {
+      vi.mocked(document.querySelector).mockReturnValue(null);
+
+      await expect(card.mount('#non-existent')).rejects.toThrow(
+        'Container with selector "#non-existent" not found'
+      );
+    });
+
+    test('should handle getCaptureContext error', async () => {
+      mockSdk.getCaptureContext.mockRejectedValue(new Error('Context error'));
+
+      // Mock showError method to spy on it
+      const showErrorSpy = vi.spyOn(card as any, 'showError').mockImplementation(() => {});
+
+      await card.mount('#test-selector');
+
+      expect(showErrorSpy).toHaveBeenCalledWith('Failed to initialize payment form. Please try again.');
+      showErrorSpy.mockRestore();
+    });
+  });
+
+  describe('submit', () => {
+    beforeEach(() => {
+      // Mock DOM elements
+      const mockElements = {
+        cardholderName: { value: 'John Doe' },
+        expMonth: { value: '12' },
+        expYear: { value: '2025' },
+        flexresponse: { value: '' },
+        errorsOutput: { textContent: '' }
+      };
+
+      vi.mocked(document.querySelector).mockImplementation((selector) => {
+        if (selector === '#cardholderName') return mockElements.cardholderName;
+        if (selector === '#expMonth') return mockElements.expMonth;
+        if (selector === '#expYear') return mockElements.expYear;
+        if (selector === '#flexresponse') return mockElements.flexresponse;
+        if (selector === '#errors-output') return mockElements.errorsOutput;
+        return null;
+      });
+    });
+
+    test('should show error if microform not initialized', async () => {
+      const mockErrorElement = { textContent: '' };
+      vi.mocked(document.querySelector).mockReturnValue(mockErrorElement);
+
+      await card.submit();
+
+      expect(mockErrorElement.textContent).toContain('Payment form not initialized');
+    });
+
+    test('should validate form and show errors', async () => {
+      // Mock microform instance
+      (card as any).microformInstance = {
+        createToken: vi.fn()
+      };
+
+      // Mock empty cardholder name
+      const mockErrorElement = { textContent: '' };
+      vi.mocked(document.querySelector).mockImplementation((selector) => {
+        if (selector === '#cardholderName') return { value: '' };
+        if (selector === '#expMonth') return { value: '12' };
+        if (selector === '#expYear') return { value: '2025' };
+        if (selector === '#errors-output') return mockErrorElement;
+        return null;
+      });
+
+      await card.submit();
+
+      expect(mockErrorElement.textContent).toContain('Cardholder name is required');
+    });
+
+    test('should handle session expired', async () => {
+      (card as any).microformInstance = {
+        createToken: vi.fn()
+      };
+
+      mockSdk.isSessionActive.mockResolvedValue(false);
+
+      await card.submit();
+
+      expect(baseOptions.onError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Session expired'
+        })
+      );
+    });
+
+    test('should process payment successfully', async () => {
+      const mockMicroform = {
+        createToken: vi.fn()
+      };
+      (card as any).microformInstance = mockMicroform;
+
+      // Mock DOM elements for the test
+      const mockFlexElement = { value: '' };
+      vi.mocked(document.querySelector).mockImplementation((selector) => {
+        if (selector === '#cardholderName') return { value: 'John Doe' };
+        if (selector === '#expMonth') return { value: '12' };
+        if (selector === '#expYear') return { value: '2025' };
+        if (selector === '#flexresponse') return mockFlexElement;
+        return null;
+      });
+
+      mockSdk.isSessionActive.mockResolvedValue(true);
+      mockSdk.actionProcessPayment.mockResolvedValue({
+        paymentReference: 'test-payment-ref'
+      });
+
+      // Mock successful token creation
+      mockMicroform.createToken.mockImplementation((options, callback) => {
+        // Simulate async behavior
+        setTimeout(() => {
+          callback(null, 'test-token');
+        }, 0);
+      });
+
+      await card.submit();
+
+      // Wait for the async token creation to complete
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      expect(mockSdk.actionProcessPayment).toHaveBeenCalledWith({
+        transientToken: 'test-token',
+        captureContentToken: 'test-token'
+      });
+
+      expect(baseOptions.onComplete).toHaveBeenCalledWith({
+        isSuccess: true,
+        paymentReference: 'test-payment-ref'
+      });
+    });
+
+    test('should handle token creation error', async () => {
+      const mockMicroform = {
+        createToken: vi.fn()
+      };
+      (card as any).microformInstance = mockMicroform;
+
+      mockSdk.isSessionActive.mockResolvedValue(true);
+
+      const tokenError = new Error('Token creation failed');
+      mockMicroform.createToken.mockImplementation((options, callback) => {
+        callback(tokenError, null);
+      });
+
+      await card.submit();
+
+      expect(baseOptions.onError).toHaveBeenCalledWith(tokenError);
+    });
+  });
+
+  describe('utility methods', () => {
+    test('should get amount from component options', () => {
+      const amount = (card as any).getAmount();
+      expect(amount).toBe('100.00');
+    });
+
+    test('should get currency from component options', () => {
+      const currency = (card as any).getCurrency();
+      expect(currency).toBe('USD');
+    });
+
+    test('should get country from component options', () => {
+      const country = (card as any).getCountry();
+      expect(country).toBe('US');
+    });
+
+    test('should return default amount if not in options', () => {
+      const cardWithoutAmount = new Card(baseOptions, {});
+      const amount = (cardWithoutAmount as any).getAmount();
+      expect(amount).toBe('100.00');
+    });
+  });
+
+  describe('validation methods', () => {
+    test('should validate form fields', () => {
+      vi.mocked(document.querySelector).mockImplementation((selector) => {
+        if (selector === '#cardholderName') return { value: '' };
+        if (selector === '#expMonth') return { value: '' };
+        if (selector === '#expYear') return { value: '' };
+        return null;
+      });
+
+      const errors = (card as any).validateForm();
+      
+      expect(errors).toEqual([
+        'Cardholder name is required.',
+        'Expiry month is required.',
+        'Expiry year is required.'
+      ]);
+    });
+
+    test('should return no errors for valid form', () => {
+      vi.mocked(document.querySelector).mockImplementation((selector) => {
+        if (selector === '#cardholderName') return { value: 'John Doe' };
+        if (selector === '#expMonth') return { value: '12' };
+        if (selector === '#expYear') return { value: '2025' };
+        return null;
+      });
+
+      const errors = (card as any).validateForm();
+      
+      expect(errors).toEqual([]);
+    });
+  });
+
+  describe('card detection methods', () => {
+    test('should handle card detection', () => {
+      const mockCardBrandIcon = { className: '' };
+      const mockSecurityCodeLabel = { textContent: '' };
+
+      vi.mocked(document.querySelector).mockImplementation((selector) => {
+        if (selector === '#card-brand-icon') return mockCardBrandIcon;
+        if (selector === '#security-code-label') return mockSecurityCodeLabel;
+        return null;
+      });
+
+      const cardData = {
+        card: [{
+          name: 'visa',
+          brandedName: 'Visa',
+          cybsCardType: 'visa',
+          securityCode: {
+            name: 'CVV',
+            length: 3
+          },
+          valid: true,
+          couldBeValid: true
+        }],
+        empty: false,
+        valid: true,
+        couldBeValid: true
+      };
+
+      (card as any).handleCardDetection(cardData);
+
+      expect(mockCardBrandIcon.className).toBe('card-brand-icon visa');
+      expect(mockSecurityCodeLabel.textContent).toBe('CVV *');
+    });
+
+    test('should handle autocomplete data', () => {
+      const mockElements = {
+        cardholderName: { value: '' },
+        expMonth: { value: '' },
+        expYear: { value: '' }
+      };
+
+      vi.mocked(document.querySelector).mockImplementation((selector) => {
+        if (selector === '#cardholderName') return mockElements.cardholderName;
+        if (selector === '#expMonth') return mockElements.expMonth;
+        if (selector === '#expYear') return mockElements.expYear;
+        return null;
+      });
+
+      const autocompleteData = {
+        name: 'John Doe',
+        expirationMonth: '12',
+        expirationYear: '2025'
+      };
+
+      (card as any).handleAutocomplete(autocompleteData);
+
+      expect(mockElements.cardholderName.value).toBe('John Doe');
+      expect(mockElements.expMonth.value).toBe('12');
+      expect(mockElements.expYear.value).toBe('2025');
+    });
+  });
+
+  describe('interface methods', () => {
+    test('should implement showValidation', () => {
+      expect(() => card.showValidation()).not.toThrow();
+    });
+
+    test('should implement isValid', () => {
+      expect(card.isValid()).toBe(true);
+    });
+
+    test('should implement getState', () => {
+      const state = card.getState();
+      expect(state).toEqual({
+        card: {
+          endDigits: '',
+          brand: '',
+          expiryDate: ''
+        }
+      });
+    });
+
+    test('should implement isAvailable', async () => {
+      const available = await card.isAvailable();
+      expect(available).toBe(true);
+    });
+  });
+});
