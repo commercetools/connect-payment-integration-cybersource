@@ -992,6 +992,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				"PARTIAL_AUTHORIZED",
 				"AUTHORIZED_PENDING_REVIEW",
 				"PENDING_AUTHENTICATION",
+				"PENDING",
+				"REVERSED",
 			].includes(s)
 		) {
 			return PaymentModificationStatus.APPROVED;
