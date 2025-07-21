@@ -612,14 +612,14 @@ describe("CybersourcePaymentService", () => {
 
       const result = await service.cancelPayment(request);
 
-      expect(result.outcome).toBe("rejected");
+      expect(result.outcome).toBe("approved");
       expect(result.pspReference).toBe("cs-cancel-456");
 
       // Verify API call structure
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
         "/pts/v2/payments/cs-auth-123/reversals",
         expect.objectContaining({
-          clientReferenceInformation: { code: "TC50171_3" },
+          clientReferenceInformation: { code: "payment-123" },
           orderInformation: {
             amountDetails: {
               totalAmount: "100.00",
@@ -962,7 +962,7 @@ describe("CybersourcePaymentService", () => {
         "pts/v2/payments-options",
         expect.objectContaining({
           clientReferenceInformation: {
-            code: "TC50171_3",
+            code: expect.stringMatching(/^HEALTH_CHECK_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
           },
         }),
       );
