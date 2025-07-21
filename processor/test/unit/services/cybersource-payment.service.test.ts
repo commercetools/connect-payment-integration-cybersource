@@ -582,6 +582,124 @@ describe("CybersourcePaymentService", () => {
 				}),
 			);
 		});
+
+		it("should cancel payment and return correct outcome for REVERSED status", async () => {
+			const mockCancelResponse = {
+				id: "cs-cancel-456",
+				status: "REVERSED",
+				processingInformation: {
+					reasonCode: "100",
+				},
+			};
+
+			vi.mocked(mockCybersourceClient.post).mockResolvedValue({
+				statusCode: 200,
+				headers: {},
+				message: "Success",
+				data: mockCancelResponse,
+			});
+
+			vi.mocked(mockCtPaymentService.updatePayment).mockResolvedValue();
+
+			const request = {
+				payment: mockPayment,
+				reason: "Test cancellation",
+			};
+
+			const result = await service.cancelPayment(request);
+
+			expect(result.outcome).toBe("approved");
+			expect(result.pspReference).toBe("cs-cancel-456");
+
+			// Verify API call structure
+			expect(mockCybersourceClient.post).toHaveBeenCalledWith(
+				"/pts/v2/payments/cs-auth-123/reversals",
+				expect.objectContaining({
+					clientReferenceInformation: { code: "TC50171_3" },
+					orderInformation: {
+						amountDetails: {
+							totalAmount: "100.00",
+							currency: "USD",
+						},
+					},
+					reason: "Test cancellation",
+				}),
+			);
+
+			// Verify logging behavior
+			expect(appLogger.info).toHaveBeenCalledWith(
+				expect.objectContaining({
+					voidRequest: expect.anything(),
+				}),
+				"Sending void request to Cybersource",
+			);
+
+			expect(appLogger.info).toHaveBeenCalledWith(
+				expect.objectContaining({
+					paymentId: "cs-cancel-456",
+					status: "REVERSED",
+					reasonCode: "100",
+				}),
+				"Payment cancelled successfully",
+			);
+
+			// Verify CommerceTools payment update
+			expect(mockCtPaymentService.updatePayment).toHaveBeenCalledWith(
+				expect.objectContaining({
+					id: mockPayment.id,
+					pspReference: "cs-cancel-456",
+				}),
+			);
+		});
+		
+		it("should handle cancellation errors appropriately", async () => {
+			const mockError = new Error("Network error");
+			vi.mocked(mockCybersourceClient.post).mockRejectedValue(mockError);
+
+			const request = {
+				payment: mockPayment,
+				reason: "Test cancellation",
+			};
+
+			await expect(service.cancelPayment(request)).rejects.toThrow(
+				"Unable to cancel payment with Cybersource",
+			);
+
+			expect(appLogger.error).toHaveBeenCalledWith(
+				expect.objectContaining({ error: "Network error" }),
+				"Failed to cancel payment",
+			);
+		});
+
+		it("should handle missing interactionId in payment transaction", async () => {
+			const paymentWithoutInteractionId = {
+				...mockPayment,
+				transactions: [
+					{
+						id: "txn-auth-123",
+						type: "Authorization" as const,
+						amount: {
+							type: "centPrecision" as const,
+							currencyCode: "USD",
+							centAmount: 10000,
+							fractionDigits: 2,
+						},
+						state: "Success" as const,
+						// No interactionId
+						timestamp: "2024-01-01T00:00:00Z",
+					},
+				],
+			};
+
+			const request = {
+				payment: paymentWithoutInteractionId,
+				reason: "Test cancellation",
+			};
+
+			await expect(service.cancelPayment(request)).rejects.toThrow(
+				"Unable to cancel payment with Cybersource",
+			);
+		});
 	});
 
 	describe("refundPayment", () => {
