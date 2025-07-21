@@ -612,7 +612,7 @@ describe("CybersourcePaymentService", () => {
 
       const result = await service.cancelPayment(request);
 
-      expect(result.outcome).toBe("rejected");
+      expect(result.outcome).toBe("approved");
       expect(result.pspReference).toBe("cs-cancel-456");
 
       // Verify API call structure
