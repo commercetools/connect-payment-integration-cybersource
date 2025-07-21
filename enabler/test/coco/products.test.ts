@@ -1,18 +1,19 @@
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { getProducts } from '../../src/coco/products';
 
-// Mock the client
-const mockClient = {
-  products: vi.fn().mockReturnValue({
-    get: vi.fn().mockReturnValue({
-      execute: vi.fn()
-    })
-  })
-};
-
 vi.mock('../../src/coco/client', () => ({
-  default: mockClient
+  default: {
+    products: vi.fn().mockReturnValue({
+      get: vi.fn().mockReturnValue({
+        execute: vi.fn()
+      })
+    })
+  }
 }));
+
+// Get reference to the mocked client
+import client from '../../src/coco/client';
+const mockClient = vi.mocked(client);
 
 // Mock console methods to avoid noise in tests
 const mockConsoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -63,11 +64,12 @@ describe('products.ts', () => {
         }
       };
 
-      mockClient.products().get().execute.mockResolvedValue(mockProductsResponse);
+      const mockProductsGet = vi.fn().mockReturnValue({ execute: vi.fn().mockResolvedValue(mockProductsResponse) });
+      mockClient.products.mockReturnValue({ get: mockProductsGet });
 
       const result = await getProducts();
 
-      expect(mockClient.products().get).toHaveBeenCalledWith({
+      expect(mockProductsGet).toHaveBeenCalledWith({
         queryArgs: {
           priceCurrency: 'USD',
           priceCountry: 'US',
@@ -88,7 +90,8 @@ describe('products.ts', () => {
         }
       };
 
-      mockClient.products().get().execute.mockResolvedValue(mockEmptyResponse);
+      const mockProductsGet = vi.fn().mockReturnValue({ execute: vi.fn().mockResolvedValue(mockEmptyResponse) });
+      mockClient.products.mockReturnValue({ get: mockProductsGet });
 
       const result = await getProducts();
 
@@ -104,7 +107,8 @@ describe('products.ts', () => {
         }
       };
 
-      mockClient.products().get().execute.mockResolvedValue(mockUnexpectedResponse);
+      const mockProductsGet = vi.fn().mockReturnValue({ execute: vi.fn().mockResolvedValue(mockUnexpectedResponse) });
+      mockClient.products.mockReturnValue({ get: mockProductsGet });
 
       const result = await getProducts();
 
@@ -114,7 +118,8 @@ describe('products.ts', () => {
 
     test('should handle API errors', async () => {
       const apiError = new Error('API request failed');
-      mockClient.products().get().execute.mockRejectedValue(apiError);
+      const mockProductsGet = vi.fn().mockReturnValue({ execute: vi.fn().mockRejectedValue(apiError) });
+      mockClient.products.mockReturnValue({ get: mockProductsGet });
 
       await expect(getProducts()).rejects.toThrow('API request failed');
       expect(mockConsoleError).toHaveBeenCalledWith('Error fetching products:', apiError);

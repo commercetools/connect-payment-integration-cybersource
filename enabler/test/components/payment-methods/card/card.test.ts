@@ -19,6 +19,7 @@ vi.mock('../../../../src/cybersource-payment-s-d-k', () => ({
 Object.defineProperty(global, 'document', {
   value: {
     querySelector: vi.fn(),
+    getElementById: vi.fn(),
     createElement: vi.fn(),
     head: {
       appendChild: vi.fn()
@@ -275,6 +276,13 @@ describe('Card', () => {
         return null;
       });
 
+      // Mock getElementById to return null for billing fields (so they don't interfere)
+      vi.mocked(document.getElementById).mockImplementation((id) => {
+        // Return null for billing fields so they don't interfere with the test
+        if (id.startsWith('billTo_') || id.startsWith('shipTo_')) return null;
+        return null;
+      });
+
       mockSdk.isSessionActive.mockResolvedValue(true);
       mockSdk.actionProcessPayment.mockResolvedValue({
         paymentReference: 'test-payment-ref'
@@ -282,16 +290,11 @@ describe('Card', () => {
 
       // Mock successful token creation
       mockMicroform.createToken.mockImplementation((options, callback) => {
-        // Simulate async behavior
-        setTimeout(() => {
-          callback(null, 'test-token');
-        }, 0);
+        // Call callback synchronously for test
+        callback(null, 'test-token');
       });
 
       await card.submit();
-
-      // Wait for the async token creation to complete
-      await new Promise(resolve => setTimeout(resolve, 10));
 
       expect(mockSdk.actionProcessPayment).toHaveBeenCalledWith({
         transientToken: 'test-token',

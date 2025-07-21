@@ -9,26 +9,27 @@ import {
   clearCart
 } from '../../src/coco/cart';
 
-// Mock the client
-const mockClient = {
-  carts: vi.fn().mockReturnValue({
-    post: vi.fn().mockReturnValue({
-      execute: vi.fn()
-    }),
-    withId: vi.fn().mockReturnValue({
-      get: vi.fn().mockReturnValue({
-        execute: vi.fn()
-      }),
+vi.mock('../../src/coco/client', () => ({
+  default: {
+    carts: vi.fn().mockReturnValue({
       post: vi.fn().mockReturnValue({
         execute: vi.fn()
+      }),
+      withId: vi.fn().mockReturnValue({
+        get: vi.fn().mockReturnValue({
+          execute: vi.fn()
+        }),
+        post: vi.fn().mockReturnValue({
+          execute: vi.fn()
+        })
       })
     })
-  })
-};
-
-vi.mock('../../src/coco/client', () => ({
-  default: mockClient
+  }
 }));
+
+// Get reference to the mocked client
+import client from '../../src/coco/client';
+const mockClient = vi.mocked(client);
 
 // Mock sessionStorage
 const mockSessionStorage = {
@@ -62,11 +63,12 @@ describe('cart.ts', () => {
         }
       };
 
-      mockClient.carts().post().execute.mockResolvedValue(mockCartResponse);
+      const mockCartPost = vi.fn().mockReturnValue({ execute: vi.fn().mockResolvedValue(mockCartResponse) });
+      mockClient.carts.mockReturnValue({ post: mockCartPost, withId: vi.fn() });
 
       const result = await createCart('USD', 'US');
 
-      expect(mockClient.carts().post).toHaveBeenCalledWith({
+      expect(mockCartPost).toHaveBeenCalledWith({
         body: {
           currency: 'USD',
           country: 'US',
@@ -90,11 +92,12 @@ describe('cart.ts', () => {
         }
       };
 
-      mockClient.carts().post().execute.mockResolvedValue(mockCartResponse);
+      const mockCartPost = vi.fn().mockReturnValue({ execute: vi.fn().mockResolvedValue(mockCartResponse) });
+      mockClient.carts.mockReturnValue({ post: mockCartPost, withId: vi.fn() });
 
       await createCart('USD', 'US', 100.50);
 
-      expect(mockClient.carts().post).toHaveBeenCalledWith({
+      expect(mockCartPost).toHaveBeenCalledWith({
         body: {
           currency: 'USD',
           country: 'US',
@@ -110,7 +113,8 @@ describe('cart.ts', () => {
 
     test('should handle cart creation error', async () => {
       const error = new Error('Cart creation failed');
-      mockClient.carts().post().execute.mockRejectedValue(error);
+      const mockCartPost = vi.fn().mockReturnValue({ execute: vi.fn().mockRejectedValue(error) });
+      mockClient.carts.mockReturnValue({ post: mockCartPost, withId: vi.fn() });
 
       await expect(createCart('USD', 'US')).rejects.toThrow('Cart creation failed');
       expect(mockConsoleError).toHaveBeenCalledWith('Error creating cart:', error);
@@ -129,11 +133,14 @@ describe('cart.ts', () => {
       };
 
       mockSessionStorage.getItem.mockReturnValue('cart-123');
-      mockClient.carts().withId().get().execute.mockResolvedValue(mockCartResponse);
+      
+      const mockCartGet = vi.fn().mockReturnValue({ execute: vi.fn().mockResolvedValue(mockCartResponse) });
+      const mockCartWithId = vi.fn().mockReturnValue({ get: mockCartGet, post: vi.fn() });
+      mockClient.carts.mockReturnValue({ post: vi.fn(), withId: mockCartWithId });
 
       const result = await getCart();
 
-      expect(mockClient.carts().withId).toHaveBeenCalledWith({ ID: 'cart-123' });
+      expect(mockCartWithId).toHaveBeenCalledWith({ ID: 'cart-123' });
       expect(mockSessionStorage.setItem).toHaveBeenCalledWith('ct_cart_version', '2');
       expect(result).toBe(mockCartResponse.body);
     });
