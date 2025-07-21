@@ -619,7 +619,7 @@ describe("CybersourcePaymentService", () => {
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
         "/pts/v2/payments/cs-auth-123/reversals",
         expect.objectContaining({
-          clientReferenceInformation: { code: "TC50171_3" },
+          clientReferenceInformation: { code: "payment-123" },
           orderInformation: {
             amountDetails: {
               totalAmount: "100.00",
@@ -962,7 +962,7 @@ describe("CybersourcePaymentService", () => {
         "pts/v2/payments-options",
         expect.objectContaining({
           clientReferenceInformation: {
-            code: "TC50171_3",
+            code: expect.stringMatching(/^HEALTH_CHECK_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
           },
         }),
       );
