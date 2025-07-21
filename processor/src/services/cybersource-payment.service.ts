@@ -52,9 +52,6 @@ export type CybersourcePaymentServiceOptions = {
 	ctPaymentService: CommercetoolsPaymentService;
 	cybersourceClient?: CybersourceClient;
 };
-
-const CYBER_SOURCE_CLIENT_REFERENCE_CODE = "TC50171_3";
-
 export default class CybersourcePaymentService extends AbstractPaymentService {
 	private readonly cybersourceClient: CybersourceClient;
 
@@ -221,7 +218,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 					const body = {
 						clientReferenceInformation: {
-							code: CYBER_SOURCE_CLIENT_REFERENCE_CODE,
+							code: "HEALTH_CHECK_" + randomUUID(),
 						},
 						processingInformation: {
 							actionList: ["AP_OPTIONS"],
@@ -441,7 +438,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const voidRequest = {
 				clientReferenceInformation: {
-					code: CYBER_SOURCE_CLIENT_REFERENCE_CODE,
+					code: payment.id,
 				},
 				orderInformation: {
 					amountDetails: {
@@ -695,7 +692,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 		const body = {
 			clientReferenceInformation: {
-				code: CYBER_SOURCE_CLIENT_REFERENCE_CODE,
+				code: ctCart.id,
 			},
 			orderInformation: {
 				amountDetails: {
