@@ -218,7 +218,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 					const body = {
 						clientReferenceInformation: {
-							code: "HEALTH_CHECK_" + randomUUID(),
+							code: `HEALTH_CHECK_${randomUUID()}`,
 						},
 						processingInformation: {
 							actionList: ["AP_OPTIONS"],
