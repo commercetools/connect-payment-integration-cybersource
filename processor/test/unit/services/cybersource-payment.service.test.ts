@@ -1076,8 +1076,6 @@ describe("CybersourcePaymentService", () => {
           },
         ],
       });
-
-
     });
   });
 });
