@@ -973,7 +973,14 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	}
 
 	getSupportedPaymentComponents(): Promise<SupportedPaymentComponentsSchemaDTO> {
-		throw new Error("Method not implemented.");
+		return Promise.resolve({
+			dropins: [],
+			components: [
+				{
+					type: "card",
+				},
+			],
+		});
 	}
 
 	private convertCybersourceStatusToOutcome(

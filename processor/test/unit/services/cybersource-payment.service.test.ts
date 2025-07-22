@@ -1064,10 +1064,18 @@ describe("CybersourcePaymentService", () => {
   });
 
   describe("getSupportedPaymentComponents", () => {
-    it("should throw not implemented error", () => {
-      expect(() => service.getSupportedPaymentComponents()).toThrow(
-        "Method not implemented.",
-      );
+    it("should throw not implemented error", async () => {
+
+      const result = await service.getSupportedPaymentComponents();
+
+      expect (result).toEqual({
+        dropins: [],
+        components: [
+          {
+            type: "card",
+          },
+        ],
+      });
     });
   });
 });
