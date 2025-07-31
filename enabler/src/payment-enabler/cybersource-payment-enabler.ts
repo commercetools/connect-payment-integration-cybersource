@@ -62,7 +62,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 				headers.Authorization = `Bearer ${options.authToken}`;
 			}
 
-			// Just fetch config - no session needed
 			const configResponse = await fetch(
 				`${options.processorUrl}/operations/config`,
 				{
