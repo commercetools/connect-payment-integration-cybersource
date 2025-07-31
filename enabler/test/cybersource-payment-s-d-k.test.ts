@@ -270,13 +270,7 @@ describe('CybersourcePaymentSDK', () => {
         json: () => Promise.resolve(mockResponse)
       });
 
-      const request: InitialCaptureContextRequest = {
-        totalAmount: '100.00',
-        currency: 'USD',
-        country: 'US'
-      };
-
-      const result = await sdk.getCaptureContext(request);
+      const result = await sdk.getCaptureContext();
       
       expect(result).toEqual({
         clientLibrary: 'https://test.com',
@@ -292,11 +286,7 @@ describe('CybersourcePaymentSDK', () => {
             'Content-Type': 'application/json',
             'X-Session-Id': 'test-session-id'
           }),
-          body: JSON.stringify({
-            totalAmount: '100.00',
-            currency: 'USD',
-            country: 'US'
-          })
+          body: JSON.stringify({})
         })
       );
     });
@@ -307,27 +297,15 @@ describe('CybersourcePaymentSDK', () => {
         statusText: 'Bad Request'
       });
 
-      const request: InitialCaptureContextRequest = {
-        totalAmount: '100.00',
-        currency: 'USD',
-        country: 'US'
-      };
-
-      await expect(sdk.getCaptureContext(request)).rejects.toThrow(
+      await expect(sdk.getCaptureContext()).rejects.toThrow(
         'Failed to get capture context: Bad Request'
       );
     });
 
     test('should throw error when SDK not initialized', async () => {
       const uninitializedSdk = new CybersourcePaymentSDK({ environment: 'test' });
-      
-      const request: InitialCaptureContextRequest = {
-        totalAmount: '100.00',
-        currency: 'USD',
-        country: 'US'
-      };
 
-      await expect(uninitializedSdk.getCaptureContext(request)).rejects.toThrow(
+      await expect(uninitializedSdk.getCaptureContext()).rejects.toThrow(
         'SDK not initialized. Call init() first with processorUrl and sessionId.'
       );
     });

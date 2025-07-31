@@ -75,9 +75,7 @@ describe('CardBuilder', () => {
     test('should build Card component', () => {
       const builder = new CardBuilder(baseOptions);
       const componentOptions: ComponentOptions = {
-        amount: '100.00',
-        currency: 'USD',
-        country: 'US'
+        // No longer need to pass amount, currency, country as backend fetches from cart
       };
       
       const card = builder.build(componentOptions);
@@ -107,9 +105,7 @@ describe('Card', () => {
     };
     
     componentOptions = {
-      amount: '100.00',
-      currency: 'USD',
-      country: 'US'
+      // No longer need to pass amount, currency, country as backend fetches from cart
     };
 
     mockContainer = {
@@ -326,28 +322,8 @@ describe('Card', () => {
     });
   });
 
-  describe('utility methods', () => {
-    test('should get amount from component options', () => {
-      const amount = (card as any).getAmount();
-      expect(amount).toBe('100.00');
-    });
-
-    test('should get currency from component options', () => {
-      const currency = (card as any).getCurrency();
-      expect(currency).toBe('USD');
-    });
-
-    test('should get country from component options', () => {
-      const country = (card as any).getCountry();
-      expect(country).toBe('US');
-    });
-
-    test('should return default amount if not in options', () => {
-      const cardWithoutAmount = new Card(baseOptions, {});
-      const amount = (cardWithoutAmount as any).getAmount();
-      expect(amount).toBe('100.00');
-    });
-  });
+  // Removed utility methods tests as these methods were removed from the implementation
+  // The backend now fetches amount, currency, and country from the cart
 
   describe('validation methods', () => {
     test('should validate form fields', () => {
