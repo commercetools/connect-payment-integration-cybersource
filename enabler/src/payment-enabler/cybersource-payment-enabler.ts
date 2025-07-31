@@ -71,7 +71,6 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 			);
 
 			if (!configResponse.ok) {
-				console.error(`Failed to fetch config: ${configResponse.statusText}`);
 				throw new Error(`Failed to fetch config: ${configResponse.statusText}`);
 			}
 
