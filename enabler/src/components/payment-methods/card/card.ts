@@ -171,11 +171,7 @@ export class Card extends BaseComponent {
 
 	private async initializeMicroform() {
 		try {
-			const captureContextData = await this.sdk.getCaptureContext({
-				totalAmount: this.getAmount(),
-				currency: this.getCurrency(),
-				country: this.getCountry(),
-			});
+			const captureContextData = await this.sdk.getCaptureContext();
 
 			this.captureContext = captureContextData.captureContext;
 
@@ -434,24 +430,6 @@ export class Card extends BaseComponent {
 		}
 	}
 
-	private getAmount(): string {
-		if (this.componentOptions && "amount" in this.componentOptions) {
-			return this.componentOptions.amount as string;
-		}
-		return "100.00";
-	}
-
-	private getCurrency(): string {
-		if (this.componentOptions && "currency" in this.componentOptions) {
-			return this.componentOptions.currency as string;
-		}
-	}
-
-	private getCountry(): string {
-		if (this.componentOptions && "country" in this.componentOptions) {
-			return this.componentOptions.country as string;
-		}
-	}
 
 	showValidation() {}
 

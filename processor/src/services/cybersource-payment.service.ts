@@ -75,17 +75,50 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		};
 	}
 
+
 	async actionGetUnifiedCheckoutCaptureContext(
-		request: CaptureContextAmountDetailsSchemaType,
+		request: CaptureContextAmountDetailsSchemaType & { paymentReference?: string },
 	): Promise<string> {
 		try {
+			const cartId = getCartIdFromContext();
+			if (!cartId) {
+				throw new Error("Cart ID not found in session context");
+			}
+
+			const ctCart = await this.ctCartService.getCart({ id: cartId });
+
+			const amountPlanned = await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
+			const totalAmount = Number((amountPlanned.centAmount / 100).toFixed(2)) || request.totalAmount;
+			const currency = amountPlanned.currencyCode || request.currency;
+
+			const country = ctCart.billingAddress?.country || 
+					       ctCart.shippingAddress?.country || 
+					       ctCart.country || 
+					       request.country ||
+					       "US";
+
+			let billTo = request.billTo;
+			if (ctCart.billingAddress) {
+				billTo = {
+					firstName: ctCart.billingAddress.firstName || request.billTo?.firstName,
+					lastName: ctCart.billingAddress.lastName || request.billTo?.lastName,
+					address1: ctCart.billingAddress.streetName || request.billTo?.address1,
+					locality: ctCart.billingAddress.city || request.billTo?.locality,
+					administrativeArea: ctCart.billingAddress.state || request.billTo?.administrativeArea,
+					postalCode: ctCart.billingAddress.postalCode || request.billTo?.postalCode,
+					country: ctCart.billingAddress.country || request.billTo?.country,
+					email: ctCart.billingAddress.email || request.billTo?.email,
+					phoneNumber: ctCart.billingAddress.phone || request.billTo?.phoneNumber,
+				};
+			}
+
 			const targetOrigin = getConfig().cybersourceTargetOrigin as string;
 			const captureContextRequest: CybersourceCaptureContext = {
 				clientVersion: "0.26",
 				targetOrigins: [`https://${targetOrigin}`],
 				allowedCardNetworks: this.getAllowedCardNetworks(),
 				allowedPaymentTypes: this.getAllowedPaymentTypes(),
-				country: request.country || "US",
+				country: country || "US",
 				locale: "en_US",
 				captureMandate: {
 					billingType: "FULL",
@@ -100,10 +133,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				},
 				orderInformation: {
 					amountDetails: {
-						totalAmount: request.totalAmount,
-						currency: request.currency,
+						totalAmount: totalAmount,
+						currency: currency,
 					},
-					...(request.billTo && { billTo: request.billTo }),
+					...(billTo && { billTo }),
 				},
 			};
 
@@ -135,16 +168,48 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 	}
 
 	async actionGetCheckoutCaptureContext(
-		request: CaptureContextAmountDetailsSchemaType,
+		request: CaptureContextAmountDetailsSchemaType & { paymentReference?: string },
 	): Promise<string> {
 		try {
+			const cartId = getCartIdFromContext();
+			if (!cartId) {
+				throw new Error("Cart ID not found in session context");
+			}
+
+			const ctCart = await this.ctCartService.getCart({ id: cartId });
+
+			const amountPlanned = await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
+			const totalAmount = Number((amountPlanned.centAmount / 100).toFixed(2)) || request.totalAmount;
+			const currency = amountPlanned.currencyCode || request.currency;
+
+			const country = ctCart.billingAddress?.country || 
+					       ctCart.shippingAddress?.country || 
+					       ctCart.country || 
+					       request.country ||
+					       "US";
+
+			let billTo = request.billTo;
+			if (ctCart.billingAddress) {
+				billTo = {
+					firstName: ctCart.billingAddress.firstName || request.billTo?.firstName,
+					lastName: ctCart.billingAddress.lastName || request.billTo?.lastName,
+					address1: ctCart.billingAddress.streetName || request.billTo?.address1,
+					locality: ctCart.billingAddress.city || request.billTo?.locality,
+					administrativeArea: ctCart.billingAddress.state || request.billTo?.administrativeArea,
+					postalCode: ctCart.billingAddress.postalCode || request.billTo?.postalCode,
+					country: ctCart.billingAddress.country || request.billTo?.country,
+					email: ctCart.billingAddress.email || request.billTo?.email,
+					phoneNumber: ctCart.billingAddress.phone || request.billTo?.phoneNumber,
+				};
+			}
+
 			const targetOrigin = getConfig().cybersourceTargetOrigin as string;
 			const captureContextRequest: CybersourceCaptureContext = {
 				clientVersion: "v2",
 				targetOrigins: [`https://${targetOrigin}`],
 				allowedCardNetworks: this.getAllowedCardNetworks(),
 				allowedPaymentTypes: ["CARD"],
-				country: request.country || "US",
+				country: country || "US",
 				locale: "en_US",
 				captureMandate: {
 					billingType: "FULL",
@@ -159,10 +224,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				},
 				orderInformation: {
 					amountDetails: {
-						totalAmount: request.totalAmount,
-						currency: request.currency,
+						totalAmount: totalAmount,
+						currency: currency,
 					},
-					...(request.billTo && { billTo: request.billTo }),
+					...(billTo && { billTo }),
 				},
 			};
 

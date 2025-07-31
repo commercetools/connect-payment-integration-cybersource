@@ -282,7 +282,7 @@ export class CybersourcePaymentSDK {
 	 * Get capture context from Cybersource
 	 * @param request
 	 */
-	async getCaptureContext(request: InitialCaptureContextRequest): Promise<{
+	async getCaptureContext(): Promise<{
 		clientLibrary: string;
 		clientLibraryIntegrity: string;
 		captureContext: string;
@@ -297,16 +297,11 @@ export class CybersourcePaymentSDK {
 			const headers = this.getHeaders(this.sessionId);
 			headers["Content-Type"] = "application/json";
 
-			const captureContextRequest = {
-				totalAmount: request.totalAmount,
-				currency: request.currency,
-				country: request.country,
-			};
-
+			// Backend will fetch everything from cart
 			const response = await fetch(`${this.processorUrl}/capture_context`, {
 				method: "POST",
 				headers,
-				body: JSON.stringify(captureContextRequest),
+				body: JSON.stringify({}),
 			});
 
 			if (!response.ok) {

@@ -157,9 +157,10 @@ export const CaptureContextShipToSchema = Type.Object({
 });
 
 export const CaptureContextAmountDetailsSchema = Type.Object({
-	totalAmount: Type.Number(),
-	currency: Type.String(),
+	totalAmount: Type.Optional(Type.Number()),
+	currency: Type.Optional(Type.String()),
 	country: Type.Optional(Type.String()),
+	paymentReference: Type.Optional(Type.String()),
 	billTo: Type.Optional(
 		Type.Object({
 			firstName: Type.Optional(Type.String()),

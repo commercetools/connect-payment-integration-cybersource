@@ -16,6 +16,7 @@ export async function cybersourcePaymentRoutes(
 	fastify: FastifyInstance,
 	opts: FastifyPluginOptions & PaymentRoutesOptions,
 ) {
+
 	fastify.get<{
 		Reply: { redirectUrl: string } | ErrorResponseDTO;
 		Querystring: {
@@ -234,16 +235,16 @@ export async function cybersourcePaymentRoutes(
 		async (request, reply) => {
 			appLogger.info(
 				{
-					totalAmount: request.body.totalAmount,
-					currency: request.body.currency,
-					country: request.body.country,
+					totalAmount: request.body?.totalAmount,
+					currency: request.body?.currency,
+					country: request.body?.country,
 				},
 				"Processing capture context request",
 			);
 
 			const captureContext =
 				await opts.paymentService.actionGetUnifiedCheckoutCaptureContext(
-					request.body,
+					request.body || {},
 				);
 			return reply.status(200).send({ captureContext });
 		},
@@ -270,15 +271,15 @@ export async function cybersourcePaymentRoutes(
 		async (request, reply) => {
 			appLogger.info(
 				{
-					totalAmount: request.body.totalAmount,
-					currency: request.body.currency,
-					country: request.body.country,
+					totalAmount: request.body?.totalAmount,
+					currency: request.body?.currency,
+					country: request.body?.country,
 				},
 				"Processing capture context request",
 			);
 
 			const captureContext =
-				await opts.paymentService.actionGetCheckoutCaptureContext(request.body);
+				await opts.paymentService.actionGetCheckoutCaptureContext(request.body || {});
 			return reply.status(200).send({ captureContext });
 		},
 	);
