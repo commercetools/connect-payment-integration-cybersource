@@ -297,7 +297,6 @@ export class CybersourcePaymentSDK {
 			const headers = this.getHeaders(this.sessionId);
 			headers["Content-Type"] = "application/json";
 
-			// Backend will fetch everything from cart
 			const response = await fetch(`${this.processorUrl}/capture_context`, {
 				method: "POST",
 				headers,
