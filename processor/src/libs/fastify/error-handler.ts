@@ -193,6 +193,32 @@ export function classifyError(error: unknown): ErrorClassification {
 		};
 	}
 
+	// Special handling for CybersourceError
+	if (error.name === "CybersourceError" && "details" in error) {
+		const cybersourceError = error as any;
+		const details = cybersourceError.details;
+		
+		// Check if this is a specific Cybersource API error
+		if (details?.reason === "TRANSACTION_ALREADY_REVERSED_OR_SETTLED") {
+			return {
+				statusCode: 400,
+				error: "Transaction Already Processed",
+				message: details.message || "The transaction has already been settled or reversed.",
+				isClientError: true,
+			};
+		}
+		
+		// For other Cybersource errors, use the statusCode and message from the error
+		if (cybersourceError.statusCode && details?.message) {
+			return {
+				statusCode: cybersourceError.statusCode,
+				error: details.status || "Payment Processing Error",
+				message: details.message,
+				isClientError: cybersourceError.statusCode >= 400 && cybersourceError.statusCode < 500,
+			};
+		}
+	}
+
 	const errorMessage = error.message.toLowerCase();
 	const errorName = error.name?.toLowerCase() || "";
 
@@ -380,6 +406,7 @@ function isCybersourcePaymentError(error: Error): boolean {
 
 	return (
 		errorName === "cybersourceerror" ||
+		errorName === "transactionalreadyreversedorsettled" ||
 		errorMessage.includes("cybersource") ||
 		errorMessage.includes("payment") ||
 		errorMessage.includes("validation failed") ||
@@ -484,13 +511,13 @@ const handleErrors = (errorxList: Errorx[], reply: FastifyReply) => {
 	const transformedErrors: TErrorObject[] =
 		transformErrorxToHTTPModel(errorxList);
 
-	const response: TErrorResponse = {
+	const errorResponse: ErrorResponseDTO = {
+		error: errorxList[0].code || "ValidationError",
 		message: errorxList[0].message,
-		statusCode: errorxList[0].httpErrorStatus,
 		errors: transformedErrors,
 	};
 
-	return reply.code(errorxList[0].httpErrorStatus).send(response);
+	return reply.code(errorxList[0].httpErrorStatus).send(errorResponse);
 };
 
 const transformErrorxToHTTPModel = (errors: Errorx[]): TErrorObject[] => {
@@ -524,9 +551,25 @@ const transformValidationErrors = (
 	for (const err of errors) {
 		switch (err.keyword) {
 			case "required":
-				errorxList.push(
-					new ErrorRequiredField(err.params.missingProperty as string),
-				);
+				// Custom message for missing reason in cancelPayment
+				if (err.params.missingProperty === "reason" && 
+					err.instancePath.includes("actions")) {
+					// Check if this is a cancelPayment action
+					const body = req.body as any;
+					if (body?.actions?.[0]?.action === "cancelPayment") {
+						const customError = new ErrorRequiredField("reason");
+						customError.message = "Reason for cancellation is required";
+						errorxList.push(customError);
+					} else {
+						errorxList.push(
+							new ErrorRequiredField(err.params.missingProperty as string),
+						);
+					}
+				} else {
+					errorxList.push(
+						new ErrorRequiredField(err.params.missingProperty as string),
+					);
+				}
 				break;
 			case "enum":
 				errorxList.push(
