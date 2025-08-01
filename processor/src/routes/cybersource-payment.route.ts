@@ -16,38 +16,6 @@ export async function cybersourcePaymentRoutes(
 	fastify: FastifyInstance,
 	opts: FastifyPluginOptions & PaymentRoutesOptions,
 ) {
-
-	fastify.get<{
-		Reply: { redirectUrl: string } | ErrorResponseDTO;
-		Querystring: {
-			paymentReference: string;
-			[key: string]: string;
-		};
-	}>(
-		"/payments/details",
-		{
-			schema: {
-				querystring: Type.Object({
-					paymentReference: Type.String(),
-				}),
-				response: {
-					200: Type.Object({
-						redirectUrl: Type.String(),
-					}),
-					500: ErrorResponseSchema,
-				},
-			},
-			preHandler: [opts.sessionQueryParamAuthHook.authenticate()],
-		},
-		async (request, reply) => {
-			const result = await opts.paymentService.confirmPayment({
-				paymentReference: request.query.paymentReference,
-			});
-
-			return reply.status(200).send(result);
-		},
-	);
-
 	/**
 	 * Webhook endpoint to receive notifications from Cybersource
 	 * This endpoint doesn't require session authentication as it's called by Cybersource
@@ -243,9 +211,7 @@ export async function cybersourcePaymentRoutes(
 			);
 
 			const captureContext =
-				await opts.paymentService.actionGetUnifiedCheckoutCaptureContext(
-					request.body || {},
-				);
+				await opts.paymentService.actionGetUnifiedCheckoutCaptureContext();
 			return reply.status(200).send({ captureContext });
 		},
 	);
@@ -279,7 +245,7 @@ export async function cybersourcePaymentRoutes(
 			);
 
 			const captureContext =
-				await opts.paymentService.actionGetCheckoutCaptureContext(request.body || {});
+				await opts.paymentService.actionGetCheckoutCaptureContext();
 			return reply.status(200).send({ captureContext });
 		},
 	);
@@ -328,8 +294,6 @@ export async function cybersourcePaymentRoutes(
 		async (request, reply) => {
 			appLogger.info(
 				{
-					transientToken: "***",
-					captureContentToken: "***",
 					hasBillTo: !!request.body.billTo,
 					hasShipTo: !!request.body.shipTo,
 				},
@@ -338,8 +302,6 @@ export async function cybersourcePaymentRoutes(
 
 			const payment = await opts.paymentService.createCommercetoolsPayment(
 				request.body.captureContentToken,
-				request.body.billTo,
-				request.body.shipTo,
 			);
 
 			return reply.status(200).send({ payment });
