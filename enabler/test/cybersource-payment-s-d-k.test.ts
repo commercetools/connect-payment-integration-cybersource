@@ -325,17 +325,7 @@ describe('CybersourcePaymentSDK', () => {
 
       const paymentDetails: CybersourcePayment = {
         transientToken: 'token-123',
-        captureContentToken: 'capture-token-123',
-        billTo: {
-          firstName: 'John',
-          lastName: 'Doe',
-          address1: '123 Main St',
-          locality: 'Anytown',
-          administrativeArea: 'CA',
-          postalCode: '12345',
-          country: 'US',
-          email: 'john.doe@example.com'
-        }
+        captureContentToken: 'capture-token-123'
       };
 
       const result = await sdk.actionProcessPayment(paymentDetails);
@@ -352,17 +342,7 @@ describe('CybersourcePaymentSDK', () => {
           }),
           body: JSON.stringify({
             transientToken: 'token-123',
-            captureContentToken: 'capture-token-123',
-            billTo: {
-              firstName: 'John',
-              lastName: 'Doe',
-              address1: '123 Main St',
-              locality: 'Anytown',
-              administrativeArea: 'CA',
-              postalCode: '12345',
-              country: 'US',
-              email: 'john.doe@example.com'
-            }
+            captureContentToken: 'capture-token-123'
           })
         })
       );

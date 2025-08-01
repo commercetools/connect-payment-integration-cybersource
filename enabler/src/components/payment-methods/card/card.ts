@@ -385,21 +385,10 @@ export class Card extends BaseComponent {
 							flexResponseElement.value = JSON.stringify(token);
 						}
 
-						const billTo = this.collectBillingInfo();
-						const shipTo = this.collectShippingInfo();
-
 						const paymentDetails: CybersourcePayment = {
 							transientToken: token,
 							captureContentToken: token,
 						};
-
-						if (billTo && Object.keys(billTo).length > 0) {
-							paymentDetails.billTo = billTo;
-						}
-
-						if (shipTo && Object.keys(shipTo).length > 0) {
-							paymentDetails.shipTo = shipTo;
-						}
 
 						const response =
 							await this.sdk.actionProcessPayment(paymentDetails);
@@ -531,64 +520,4 @@ export class Card extends BaseComponent {
 		}
 	}
 
-	/**
-	 * Collect billing information from the test form
-	 */
-	private collectBillingInfo(): Record<string, string> {
-		const billTo: Record<string, string> = {};
-
-		const billingFields = [
-			"firstName",
-			"lastName",
-			"address1",
-			"address2",
-			"locality",
-			"administrativeArea",
-			"postalCode",
-			"country",
-			"phoneNumber",
-			"email",
-		];
-
-		for (const field of billingFields) {
-			const element = document.getElementById(`billTo_${field}`) as
-				| HTMLInputElement
-				| HTMLSelectElement;
-			if (element?.value?.trim()) {
-				billTo[field] = element.value.trim();
-			}
-		}
-
-		return billTo;
-	}
-
-	/**
-	 * Collect shipping information from the test form
-	 */
-	private collectShippingInfo(): Record<string, string> {
-		const shipTo: Record<string, string> = {};
-
-		const shippingFields = [
-			"firstName",
-			"lastName",
-			"address1",
-			"address2",
-			"locality",
-			"administrativeArea",
-			"postalCode",
-			"country",
-			"phoneNumber",
-		];
-
-		for (const field of shippingFields) {
-			const element = document.getElementById(`shipTo_${field}`) as
-				| HTMLInputElement
-				| HTMLSelectElement;
-			if (element?.value?.trim()) {
-				shipTo[field] = element.value.trim();
-			}
-		}
-
-		return shipTo;
-	}
 }
