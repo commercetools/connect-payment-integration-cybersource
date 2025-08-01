@@ -197,24 +197,28 @@ export function classifyError(error: unknown): ErrorClassification {
 	if (error.name === "CybersourceError" && "details" in error) {
 		const cybersourceError = error as any;
 		const details = cybersourceError.details;
-		
+
 		// Check if this is a specific Cybersource API error
 		if (details?.reason === "TRANSACTION_ALREADY_REVERSED_OR_SETTLED") {
 			return {
 				statusCode: 400,
 				error: "Transaction Already Processed",
-				message: details.message || "The transaction has already been settled or reversed.",
+				message:
+					details.message ||
+					"The transaction has already been settled or reversed.",
 				isClientError: true,
 			};
 		}
-		
+
 		// For other Cybersource errors, use the statusCode and message from the error
 		if (cybersourceError.statusCode && details?.message) {
 			return {
 				statusCode: cybersourceError.statusCode,
 				error: details.status || "Payment Processing Error",
 				message: details.message,
-				isClientError: cybersourceError.statusCode >= 400 && cybersourceError.statusCode < 500,
+				isClientError:
+					cybersourceError.statusCode >= 400 &&
+					cybersourceError.statusCode < 500,
 			};
 		}
 	}
@@ -552,8 +556,10 @@ const transformValidationErrors = (
 		switch (err.keyword) {
 			case "required":
 				// Custom message for missing reason in cancelPayment
-				if (err.params.missingProperty === "reason" && 
-					err.instancePath.includes("actions")) {
+				if (
+					err.params.missingProperty === "reason" &&
+					err.instancePath.includes("actions")
+				) {
 					// Check if this is a cancelPayment action
 					const body = req.body as any;
 					if (body?.actions?.[0]?.action === "cancelPayment") {

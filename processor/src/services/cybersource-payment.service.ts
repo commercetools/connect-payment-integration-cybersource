@@ -478,7 +478,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			)?.interactionId;
 
 			if (!interactionId) {
-				throw new Error("Cannot cancel payment: No authorization transaction found");
+				throw new Error(
+					"Cannot cancel payment: No authorization transaction found",
+				);
 			}
 
 			const voidRequest = {
@@ -676,8 +678,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		ctCart: Cart,
 		amountPlanned: PaymentAmount,
 	): Promise<CybersourceTransactionDTO> {
-		
-
 		this.createPaymentConverter.validateBillingInformation(ctCart);
 		this.createPaymentConverter.validateShippingAddress(ctCart);
 		const billTo = this.createPaymentConverter.convertBillingAddress(ctCart);
