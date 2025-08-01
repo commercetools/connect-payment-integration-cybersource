@@ -37,6 +37,7 @@ import {
 } from "../libs/fastify/context/context";
 import { appLogger, paymentSDK } from "../payment-sdk";
 import AbstractPaymentService from "./abstract-payment.service";
+import { CreatePaymentConverter } from "./converters/create-payment.converter";
 import type {
 	CancelPaymentRequest,
 	CapturePaymentRequest,
@@ -54,6 +55,7 @@ export type CybersourcePaymentServiceOptions = {
 };
 export default class CybersourcePaymentService extends AbstractPaymentService {
 	private readonly cybersourceClient: CybersourceClient;
+	private readonly createPaymentConverter: CreatePaymentConverter;
 
 	constructor(opts: CybersourcePaymentServiceOptions) {
 		super(opts.ctCartService, opts.ctPaymentService);
@@ -65,6 +67,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				cybersourceKeyId: getConfig().cybersourceKeyId,
 				environment: getConfig().cyberSourceEnvironment || "test",
 			});
+		this.createPaymentConverter = new CreatePaymentConverter();
 	}
 
 	public async config(): Promise<ConfigResponse> {
@@ -75,10 +78,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		};
 	}
 
-
-	async actionGetUnifiedCheckoutCaptureContext(
-		request: CaptureContextAmountDetailsSchemaType & { paymentReference?: string },
-	): Promise<string> {
+	async actionGetUnifiedCheckoutCaptureContext(): Promise<string> {
 		try {
 			const cartId = getCartIdFromContext();
 			if (!cartId) {
@@ -87,30 +87,20 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const ctCart = await this.ctCartService.getCart({ id: cartId });
 
-			const amountPlanned = await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
-			const totalAmount = Number((amountPlanned.centAmount / 100).toFixed(2)) || request.totalAmount;
-			const currency = amountPlanned.currencyCode || request.currency;
+			// Validate billing information using converter
+			this.createPaymentConverter.validateBillingInformation(ctCart);
 
-			const country = ctCart.billingAddress?.country || 
-					       ctCart.shippingAddress?.country || 
-					       ctCart.country || 
-					       request.country ||
-					       "US";
+			const { currencyCode, centAmount, fractionDigits } =
+				await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
 
-			let billTo = request.billTo;
-			if (ctCart.billingAddress) {
-				billTo = {
-					firstName: ctCart.billingAddress.firstName || request.billTo?.firstName,
-					lastName: ctCart.billingAddress.lastName || request.billTo?.lastName,
-					address1: ctCart.billingAddress.streetName || request.billTo?.address1,
-					locality: ctCart.billingAddress.city || request.billTo?.locality,
-					administrativeArea: ctCart.billingAddress.state || request.billTo?.administrativeArea,
-					postalCode: ctCart.billingAddress.postalCode || request.billTo?.postalCode,
-					country: ctCart.billingAddress.country || request.billTo?.country,
-					email: ctCart.billingAddress.email || request.billTo?.email,
-					phoneNumber: ctCart.billingAddress.phone || request.billTo?.phoneNumber,
-				};
-			}
+			const totalAmount = Number((centAmount / 100).toFixed(fractionDigits));
+			const currency = currencyCode;
+
+			// Get country using converter's logic
+			const country = this.createPaymentConverter.getCountryCode(ctCart);
+
+			// Convert billing address using converter
+			const billTo = this.createPaymentConverter.convertBillingAddress(ctCart);
 
 			const targetOrigin = getConfig().cybersourceTargetOrigin as string;
 			const captureContextRequest: CybersourceCaptureContext = {
@@ -118,8 +108,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				targetOrigins: [`https://${targetOrigin}`],
 				allowedCardNetworks: this.getAllowedCardNetworks(),
 				allowedPaymentTypes: this.getAllowedPaymentTypes(),
-				country: country || "US",
-				locale: "en_US",
+				country: country,
+				locale: ctCart.locale || "en",
 				captureMandate: {
 					billingType: "FULL",
 					requestEmail: true,
@@ -136,7 +126,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 						totalAmount: totalAmount,
 						currency: currency,
 					},
-					...(billTo && { billTo }),
+					billTo,
 				},
 			};
 
@@ -167,9 +157,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		}
 	}
 
-	async actionGetCheckoutCaptureContext(
-		request: CaptureContextAmountDetailsSchemaType & { paymentReference?: string },
-	): Promise<string> {
+	async actionGetCheckoutCaptureContext(): Promise<string> {
 		try {
 			const cartId = getCartIdFromContext();
 			if (!cartId) {
@@ -178,30 +166,18 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const ctCart = await this.ctCartService.getCart({ id: cartId });
 
-			const amountPlanned = await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
-			const totalAmount = Number((amountPlanned.centAmount / 100).toFixed(2)) || request.totalAmount;
-			const currency = amountPlanned.currencyCode || request.currency;
+			this.createPaymentConverter.validateBillingInformation(ctCart);
 
-			const country = ctCart.billingAddress?.country || 
-					       ctCart.shippingAddress?.country || 
-					       ctCart.country || 
-					       request.country ||
-					       "US";
+			const { centAmount, currencyCode, fractionDigits } =
+				await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
+			const totalAmount = Number((centAmount / 100).toFixed(fractionDigits));
+			const currency = currencyCode;
 
-			let billTo = request.billTo;
-			if (ctCart.billingAddress) {
-				billTo = {
-					firstName: ctCart.billingAddress.firstName || request.billTo?.firstName,
-					lastName: ctCart.billingAddress.lastName || request.billTo?.lastName,
-					address1: ctCart.billingAddress.streetName || request.billTo?.address1,
-					locality: ctCart.billingAddress.city || request.billTo?.locality,
-					administrativeArea: ctCart.billingAddress.state || request.billTo?.administrativeArea,
-					postalCode: ctCart.billingAddress.postalCode || request.billTo?.postalCode,
-					country: ctCart.billingAddress.country || request.billTo?.country,
-					email: ctCart.billingAddress.email || request.billTo?.email,
-					phoneNumber: ctCart.billingAddress.phone || request.billTo?.phoneNumber,
-				};
-			}
+			// Get country using converter's logic
+			const country = this.createPaymentConverter.getCountryCode(ctCart);
+
+			// Convert billing address using converter
+			const billTo = this.createPaymentConverter.convertBillingAddress(ctCart);
 
 			const targetOrigin = getConfig().cybersourceTargetOrigin as string;
 			const captureContextRequest: CybersourceCaptureContext = {
@@ -209,8 +185,8 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				targetOrigins: [`https://${targetOrigin}`],
 				allowedCardNetworks: this.getAllowedCardNetworks(),
 				allowedPaymentTypes: ["CARD"],
-				country: country || "US",
-				locale: "en_US",
+				country: country,
+				locale: ctCart.locale || "en",
 				captureMandate: {
 					billingType: "FULL",
 					requestEmail: true,
@@ -227,7 +203,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 						totalAmount: totalAmount,
 						currency: currency,
 					},
-					...(billTo && { billTo }),
+					billTo,
 				},
 			};
 
@@ -501,6 +477,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				(transaction) => transaction.type === "Authorization",
 			)?.interactionId;
 
+			if (!interactionId) {
+				throw new Error("Cannot cancel payment: No authorization transaction found");
+			}
+
 			const voidRequest = {
 				clientReferenceInformation: {
 					code: payment.id,
@@ -563,37 +543,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				"Failed to cancel payment",
 			);
 
-			// Handle specific Cybersource errors
-			if (
-				error &&
-				typeof error === "object" &&
-				"name" in error &&
-				error.name === "CybersourceError"
-			) {
-				const cybersourceError = error as {
-					name: string;
-					details?: {
-						reason?: string;
-						message?: string;
-						status?: string;
-					};
-				};
-				if (
-					cybersourceError.details?.reason ===
-					"TRANSACTION_ALREADY_REVERSED_OR_SETTLED"
-				) {
-					const customError = new Error(
-						cybersourceError.details.message ||
-							"The transaction has already been settled or reversed.",
-					);
-					customError.name = "TransactionAlreadyReversedOrSettled";
-					throw customError;
-				}
-				// Re-throw other Cybersource errors with their original details
-				throw error;
-			}
-
-			throw new Error("Unable to cancel payment with Cybersource");
+			// Re-throw the error to be handled by the error handler
+			// The error handler will properly format CyberSource errors
+			throw error;
 		}
 	}
 
@@ -723,37 +675,13 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		transientTokenJwt: string,
 		ctCart: Cart,
 		amountPlanned: PaymentAmount,
-		billToOverride?: ProcessPaymentRequestDTO["billTo"],
-		shipToOverride?: ProcessPaymentRequestDTO["shipTo"],
 	): Promise<CybersourceTransactionDTO> {
-		appLogger.info({ ctCart }, "Authorizing Cybersource payment");
+		
 
-		appLogger.info(
-			{ billToOverride, shipToOverride },
-			"Using provided billing and shipping information",
-		);
-
-		const billTo = billToOverride || {
-			firstName: ctCart.billingAddress?.firstName,
-			lastName: ctCart.billingAddress?.lastName,
-			address1: ctCart.billingAddress?.streetName,
-			locality: ctCart.billingAddress?.city,
-			administrativeArea: ctCart.billingAddress?.state,
-			postalCode: ctCart.billingAddress?.postalCode,
-			country: ctCart.billingAddress?.country,
-			email: ctCart.billingAddress?.email,
-			phoneNumber: ctCart.billingAddress?.phone,
-		};
-
-		const shipTo = shipToOverride || {
-			firstName: ctCart.shippingAddress?.firstName,
-			lastName: ctCart.shippingAddress?.lastName,
-			address1: ctCart.shippingAddress?.streetName,
-			locality: ctCart.shippingAddress?.city,
-			administrativeArea: ctCart.shippingAddress?.state,
-			postalCode: ctCart.shippingAddress?.postalCode,
-			country: ctCart.shippingAddress?.country,
-		};
+		this.createPaymentConverter.validateBillingInformation(ctCart);
+		this.createPaymentConverter.validateShippingAddress(ctCart);
+		const billTo = this.createPaymentConverter.convertBillingAddress(ctCart);
+		const shipTo = this.createPaymentConverter.convertShippingAddress(ctCart);
 
 		const body = {
 			clientReferenceInformation: {
@@ -761,7 +689,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			},
 			orderInformation: {
 				amountDetails: {
-					totalAmount: (amountPlanned.centAmount / 100).toFixed(2),
+					totalAmount: (amountPlanned.centAmount / 100).toFixed(
+						amountPlanned.fractionDigits,
+					),
 					currency: amountPlanned.currencyCode,
 				},
 				billTo,
@@ -781,11 +711,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		return response.data;
 	}
 
-	async createCommercetoolsPayment(
-		transientToken: string,
-		billTo?: ProcessPaymentRequestDTO["billTo"],
-		shipTo?: ProcessPaymentRequestDTO["shipTo"],
-	): Promise<Payment> {
+	async createCommercetoolsPayment(transientToken: string): Promise<Payment> {
 		try {
 			this.verifyCybersourceToken(transientToken);
 			const cartId = getCartIdFromContext();
@@ -804,12 +730,12 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				cart: ctCart,
 			});
 
+			this.createPaymentConverter.validateBillingInformation(ctCart);
+
 			const authorization = await this.authorizeCybersourcePayment(
 				transientToken,
 				ctCart,
 				amountPlanned,
-				billTo,
-				shipTo,
 			);
 
 			const state = this.convertCybersourceStatusToTransactionState(
@@ -939,47 +865,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		};
 	}
 
-	/**
-	 * Confirm payment
-	 *
-	 * @remarks
-	 * Implementation to handle payment confirmation after returning from Cybersource
-	 *
-	 * @param data - The payment confirmation data
-	 * @returns Promise with the redirect URL
-	 */
-	public async confirmPayment(data: { paymentReference: string }): Promise<{
-		redirectUrl: string;
-	}> {
-		try {
-			// Get the payment from Commercetools
-			const payment = await this.ctPaymentService.getPayment({
-				id: data.paymentReference,
-			});
-
-			// Extract the return URL from the payment custom fields or use a default
-			// In a real implementation, you might want to check transaction state and store the returnUrl
-			// in a custom field when creating the payment
-			const returnUrl = payment.custom?.fields?.returnUrl || "/";
-
-			return { redirectUrl: returnUrl };
-		} catch (error: unknown) {
-			appLogger.error(
-				{
-					error: error instanceof Error ? error.message : "Unknown error",
-				},
-				"Failed to confirm payment",
-			);
-			throw new Error("Unable to confirm payment with Cybersource");
-		}
-	}
-
-	async getCart(cartId: string): Promise<Cart> {
-		return await this.ctCartService.getCart({
-			id: cartId,
-		});
-	}
-
 	public async modifyPayment(
 		opts: ModifyPayment,
 	): Promise<PaymentIntentResponseSchemaDTO> {
@@ -1015,6 +900,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				response = await this.cancelPayment({
 					payment,
 					merchantReference: action.merchantReference || payment.interfaceId,
+					reason: action.reason,
 				});
 				break;
 			case "capturePayment":
@@ -1144,8 +1030,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 	private getAllowedCardNetworks(): string[] {
 		const config = getConfig();
-		const allowedNetworksEnv =
-			config.allowedCardNetworks || "VISA,MASTERCARD,AMEX";
+		const allowedNetworksEnv = config.allowedCardNetworks;
 		return allowedNetworksEnv
 			.split(",")
 			.map((network: string) => network.trim());
@@ -1153,8 +1038,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 	private getAllowedPaymentTypes(): string[] {
 		const config = getConfig();
-		const allowedPaymentTypesEnv =
-			config.allowedPaymentTypes || "PANENTRY,CLICKTOPAY,GOOGLEPAY,APPLEPAY";
+		const allowedPaymentTypesEnv = config.allowedPaymentTypes;
 		return allowedPaymentTypesEnv.split(",").map((type: string) => type.trim());
 	}
 }
