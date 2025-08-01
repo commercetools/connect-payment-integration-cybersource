@@ -195,8 +195,17 @@ describe("CybersourcePaymentService", () => {
       const mockCart = {
         id: "mock-cart-id",
         version: 1,
+        locale: "en_US",
         billingAddress: {
+          firstName: "John",
+          lastName: "Doe",
+          streetName: "123 Main St",
+          city: "New York",
+          state: "NY",
+          postalCode: "10001",
           country: "US",
+          email: "john@example.com",
+          phone: "+1234567890",
         },
       };
 
@@ -214,14 +223,8 @@ describe("CybersourcePaymentService", () => {
       });
       vi.mocked(mockCybersourceClient.post).mockResolvedValue(mockResponse);
 
-      const request = {
-        totalAmount: 10000,
-        currency: "USD",
-        country: "US",
-      };
-
       const result =
-        await service.actionGetUnifiedCheckoutCaptureContext(request);
+        await service.actionGetUnifiedCheckoutCaptureContext();
 
       expect(result).toBe("mock-capture-context-token");
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
@@ -230,12 +233,35 @@ describe("CybersourcePaymentService", () => {
           clientVersion: "0.26",
           targetOrigins: ["https://example.com"],
           allowedCardNetworks: ["VISA", "MASTERCARD"],
+          allowedPaymentTypes: ["PANENTRY", "GOOGLEPAY"],
           country: "US",
           locale: "en_US",
+          captureMandate: {
+            billingType: "FULL",
+            requestEmail: true,
+            requestPhone: true,
+            requestShipping: true,
+            showAcceptedNetworkIcons: true,
+          },
+          completeMandate: {
+            type: "AUTH",
+            decisionManager: true,
+          },
           orderInformation: expect.objectContaining({
             amountDetails: {
               totalAmount: 10000,
               currency: "USD",
+            },
+            billTo: {
+              firstName: "John",
+              lastName: "Doe",
+              address1: "123 Main St",
+              locality: "New York",
+              administrativeArea: "NY",
+              postalCode: "10001",
+              country: "US",
+              email: "john@example.com",
+              phoneNumber: "+1234567890",
             },
           }),
         }),
@@ -249,10 +275,21 @@ describe("CybersourcePaymentService", () => {
       );
     });
 
-    it("should use default country if not provided", async () => {
+    it("should handle billing address with missing optional fields", async () => {
       const mockCart = {
         id: "mock-cart-id",
         version: 1,
+        billingAddress: {
+          firstName: "John",
+          lastName: "Doe",
+          streetName: "123 Main St",
+          city: "New York",
+          // No state (optional field)
+          // No postalCode (optional field)
+          country: "US",
+          email: "john@example.com",
+          // No phone (optional field)
+        },
       };
 
       const mockResponse = {
@@ -266,16 +303,13 @@ describe("CybersourcePaymentService", () => {
       vi.mocked(mockCtCartService.getPlannedPaymentAmount).mockResolvedValue({
         currencyCode: "USD",
         centAmount: 1000000,
+        fractionDigits: 2,
       });
       vi.mocked(mockCybersourceClient.post).mockResolvedValue(mockResponse);
 
-      const request = {
-        totalAmount: 10000,
-        currency: "USD",
-      };
+      const result = await service.actionGetUnifiedCheckoutCaptureContext();
 
-      await service.actionGetUnifiedCheckoutCaptureContext(request);
-
+      expect(result).toBe("mock-capture-context-token");
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
         "/up/v1/capture-contexts",
         expect.objectContaining({
@@ -284,10 +318,21 @@ describe("CybersourcePaymentService", () => {
       );
     });
 
-    it("should include billTo if provided", async () => {
+    it("should include billTo from cart", async () => {
       const mockCart = {
         id: "mock-cart-id",
         version: 1,
+        billingAddress: {
+          firstName: "Jane",
+          lastName: "Smith",
+          streetName: "456 Oak Ave",
+          city: "Boston",
+          state: "MA",
+          postalCode: "02101",
+          country: "US",
+          email: "jane@example.com",
+          phone: "+19876543210",
+        },
       };
 
       const mockResponse = {
@@ -301,35 +346,48 @@ describe("CybersourcePaymentService", () => {
       vi.mocked(mockCtCartService.getPlannedPaymentAmount).mockResolvedValue({
         currencyCode: "USD",
         centAmount: 1000000,
+        fractionDigits: 2,
       });
       vi.mocked(mockCybersourceClient.post).mockResolvedValue(mockResponse);
 
-      const request = {
-        totalAmount: 10000,
-        currency: "USD",
-        billTo: {
-          firstName: "John",
-          lastName: "Doe",
-          email: "john@example.com",
-        },
-      };
+      const result = await service.actionGetUnifiedCheckoutCaptureContext();
 
-      await service.actionGetUnifiedCheckoutCaptureContext(request);
-
+      expect(result).toBe("mock-capture-context-token");
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
         "/up/v1/capture-contexts",
         expect.objectContaining({
           orderInformation: expect.objectContaining({
-            billTo: request.billTo,
+            billTo: {
+              firstName: "Jane",
+              lastName: "Smith",
+              address1: "456 Oak Ave",
+              locality: "Boston",
+              administrativeArea: "MA",
+              postalCode: "02101",
+              country: "US",
+              email: "jane@example.com",
+              phoneNumber: "+19876543210",
+            },
           }),
         }),
       );
     });
 
-    it("should handle errors and log them", async () => {
+    it("should handle API errors and log them", async () => {
       const mockCart = {
         id: "mock-cart-id",
         version: 1,
+        billingAddress: {
+          firstName: "John",
+          lastName: "Doe",
+          streetName: "123 Main St",
+          city: "New York",
+          state: "NY",
+          postalCode: "10001",
+          country: "US",
+          email: "john@example.com",
+          phone: "+1234567890",
+        },
       };
 
       vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
@@ -337,18 +395,14 @@ describe("CybersourcePaymentService", () => {
       vi.mocked(mockCtCartService.getPlannedPaymentAmount).mockResolvedValue({
         currencyCode: "USD",
         centAmount: 1000000,
+        fractionDigits: 2,
       });
       
       const mockError = new Error("API Error");
       vi.mocked(mockCybersourceClient.post).mockRejectedValue(mockError);
 
-      const request = {
-        totalAmount: 10000,
-        currency: "USD",
-      };
-
       await expect(
-        service.actionGetUnifiedCheckoutCaptureContext(request),
+        service.actionGetUnifiedCheckoutCaptureContext(),
       ).rejects.toThrow("API Error");
 
       expect(appLogger.error).toHaveBeenCalledWith(
@@ -391,9 +445,8 @@ describe("CybersourcePaymentService", () => {
       };
       vi.mocked(mockCybersourceClient.post).mockResolvedValue(mockResponse);
 
-      // Call without amounts
-      const request = {};
-      const result = await service.actionGetUnifiedCheckoutCaptureContext(request);
+      // Call without request body - data fetched from cart
+      const result = await service.actionGetUnifiedCheckoutCaptureContext();
 
       expect(result).toBe("mock-capture-context-token");
       expect(mockCtCartService.getCart).toHaveBeenCalledWith({ id: "mock-cart-id" });
@@ -423,6 +476,45 @@ describe("CybersourcePaymentService", () => {
         }),
       );
     });
+
+    it("should throw error when billing address is missing", async () => {
+      const mockCart = {
+        id: "mock-cart-id",
+        version: 1,
+        // No billing address
+      };
+
+      vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
+      vi.mocked(mockCtCartService.getCart).mockResolvedValue(mockCart as Cart);
+
+      await expect(service.actionGetUnifiedCheckoutCaptureContext()).rejects.toThrow(
+        "Billing address is required for payment processing"
+      );
+    });
+
+    it("should throw error when billing address has missing required fields", async () => {
+      const mockCart = {
+        id: "mock-cart-id",
+        version: 1,
+        billingAddress: {
+          firstName: "John",
+          // Missing lastName, email
+          streetName: "123 Main St",
+          city: "New York",
+          state: "NY",
+          postalCode: "10001",
+          country: "US",
+          phone: "+1234567890",
+        },
+      };
+
+      vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
+      vi.mocked(mockCtCartService.getCart).mockResolvedValue(mockCart as Cart);
+
+      await expect(service.actionGetUnifiedCheckoutCaptureContext()).rejects.toThrow(
+        "Missing required billing information: Last name, Email"
+      );
+    });
   });
 
   describe("actionGetCheckoutCaptureContext", () => {
@@ -431,6 +523,18 @@ describe("CybersourcePaymentService", () => {
         id: "mock-cart-id",
         version: 1,
         country: "US",
+        locale: "en_US",
+        billingAddress: {
+          firstName: "John",
+          lastName: "Doe",
+          streetName: "123 Main St",
+          city: "New York",
+          state: "NY",
+          postalCode: "10001",
+          country: "US",
+          email: "john@example.com",
+          phone: "+1234567890",
+        },
       };
 
       const mockResponse = {
@@ -447,13 +551,7 @@ describe("CybersourcePaymentService", () => {
       });
       vi.mocked(mockCybersourceClient.post).mockResolvedValue(mockResponse);
 
-      const request = {
-        totalAmount: 10000,
-        currency: "USD",
-        country: "US",
-      };
-
-      const result = await service.actionGetCheckoutCaptureContext(request);
+      const result = await service.actionGetCheckoutCaptureContext();
 
       expect(result).toBe("mock-capture-context-token");
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
@@ -465,13 +563,14 @@ describe("CybersourcePaymentService", () => {
       );
     });
 
-    it("should fetch cart data when no amounts provided", async () => {
+    it("should throw error when billing address is missing", async () => {
       const mockCart = {
         id: "mock-cart-id",
         version: 1,
         shippingAddress: {
           country: "GB",
         },
+        // No billing address
       };
 
       vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
@@ -488,24 +587,32 @@ describe("CybersourcePaymentService", () => {
       };
       vi.mocked(mockCybersourceClient.post).mockResolvedValue(mockResponse);
 
-      // Call without amounts
-      const request = {};
-      const result = await service.actionGetCheckoutCaptureContext(request);
+      await expect(service.actionGetCheckoutCaptureContext()).rejects.toThrow(
+        "Billing address is required for payment processing"
+      );
+    });
 
-      expect(result).toBe("mock-capture-context-token");
-      expect(mockCtCartService.getPlannedPaymentAmount).toHaveBeenCalledWith({ cart: mockCart });
-      
-      expect(mockCybersourceClient.post).toHaveBeenCalledWith(
-        "/microform/v2/sessions",
-        expect.objectContaining({
-          country: "GB",
-          orderInformation: expect.objectContaining({
-            amountDetails: {
-              totalAmount: 150,
-              currency: "GBP",
-            },
-          }),
-        }),
+    it("should throw error when billing address has missing required fields", async () => {
+      const mockCart = {
+        id: "mock-cart-id",
+        version: 1,
+        billingAddress: {
+          firstName: "John",
+          // Missing lastName, email
+          streetName: "123 Main St",
+          city: "New York",
+          state: "NY",
+          postalCode: "10001",
+          country: "US",
+          phone: "+1234567890",
+        },
+      };
+
+      vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
+      vi.mocked(mockCtCartService.getCart).mockResolvedValue(mockCart as Cart);
+
+      await expect(service.actionGetCheckoutCaptureContext()).rejects.toThrow(
+        "Missing required billing information: Last name, Email"
       );
     });
   });
@@ -588,7 +695,7 @@ describe("CybersourcePaymentService", () => {
       ).rejects.toThrow("Session not active or missing cart ID");
     });
 
-    it("should include billing and shipping overrides", async () => {
+    it("should always use billing and shipping from cart", async () => {
       const mockPayload = { iss: "cybersource", exp: 1234567890 };
       const mockToken = `header.${btoa(JSON.stringify(mockPayload))}.signature`;
 
@@ -597,30 +704,49 @@ describe("CybersourcePaymentService", () => {
         status: "AUTHORIZED",
       };
 
+      vi.mocked(mockCtCartService.getCart).mockResolvedValue(mockCart);
+      vi.mocked(mockCtCartService.getPaymentAmount).mockResolvedValue({
+        currencyCode: "USD",
+        centAmount: 10000,
+        fractionDigits: 2,
+      });
+
       vi.mocked(mockCybersourceClient.post).mockResolvedValue({
         data: mockAuthResponse,
       });
+      
+      vi.mocked(mockCtPaymentService.createPayment).mockResolvedValue(mockPayment);
+      vi.mocked(mockCtCartService.addPayment).mockResolvedValue(undefined);
 
-      const billTo = {
-        firstName: "Override",
-        lastName: "User",
-        email: "override@example.com",
-      };
+      await service.createCommercetoolsPayment(mockToken);
 
-      const shipTo = {
-        firstName: "Ship",
-        lastName: "To",
-        address1: "Ship Address",
-      };
-
-      await service.createCommercetoolsPayment(mockToken, billTo, shipTo);
-
+      // Should always use billing and shipping from cart, ignoring any overrides
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
         "/pts/v2/payments",
         expect.objectContaining({
           orderInformation: expect.objectContaining({
-            billTo,
-            shipTo,
+            billTo: {
+              // All values from cart
+              firstName: "John",
+              lastName: "Doe",
+              address1: "123 Main St",
+              locality: "Anytown",
+              administrativeArea: "CA",
+              postalCode: "12345",
+              country: "US",
+              email: "john.doe@example.com",
+              phoneNumber: "+1234567890",
+            },
+            shipTo: {
+              // All values from cart
+              firstName: "Jane",
+              lastName: "Smith",
+              address1: "456 Oak Ave",
+              locality: "Another City",
+              administrativeArea: "NY",
+              postalCode: "67890",
+              country: "US",
+            },
           }),
         }),
       );
@@ -836,7 +962,7 @@ describe("CybersourcePaymentService", () => {
       };
 
       await expect(service.cancelPayment(request)).rejects.toThrow(
-        "Unable to cancel payment with Cybersource",
+        "Network error",
       );
 
       expect(appLogger.error).toHaveBeenCalledWith(
@@ -871,7 +997,7 @@ describe("CybersourcePaymentService", () => {
       };
 
       await expect(service.cancelPayment(request)).rejects.toThrow(
-        "Unable to cancel payment with Cybersource",
+        "Cannot cancel payment: No authorization transaction found",
       );
     });
   });
@@ -1013,50 +1139,6 @@ describe("CybersourcePaymentService", () => {
     });
   });
 
-  describe("confirmPayment", () => {
-    it("should confirm payment and return redirect URL", async () => {
-      const mockPaymentWithCustomFields = {
-        ...mockPayment,
-        custom: {
-          type: {
-            typeId: "type",
-            id: "custom-type-id",
-          },
-          fields: {
-            returnUrl: "/success",
-          },
-        },
-      };
-
-      vi.mocked(mockCtPaymentService.getPayment).mockResolvedValue(
-        mockPaymentWithCustomFields,
-      );
-
-      const result = await service.confirmPayment({
-        paymentReference: "payment-123",
-      });
-
-      expect(result).toEqual({
-        redirectUrl: "/success",
-      });
-
-      expect(mockCtPaymentService.getPayment).toHaveBeenCalledWith({
-        id: "payment-123",
-      });
-    });
-
-    it("should use default redirect URL when no custom fields", async () => {
-      vi.mocked(mockCtPaymentService.getPayment).mockResolvedValue(mockPayment);
-
-      const result = await service.confirmPayment({
-        paymentReference: "payment-123",
-      });
-
-      expect(result).toEqual({
-        redirectUrl: "/",
-      });
-    });
-  });
 
   describe("modifyPayment", () => {
     it("should handle cancel payment modification", async () => {

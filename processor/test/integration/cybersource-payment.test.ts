@@ -73,58 +73,6 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 		await appWithAuth.close();
 	});
 
-	describe("GET /payments/details", () => {
-		it("should return 401 for unauthenticated request", async () => {
-			const response = await app.inject({
-				method: "GET",
-				url: "/cybersource/payments/details?paymentReference=test-ref",
-			});
-
-			expect(response.statusCode).toBe(401);
-			const responseJson = await response.json();
-			expect(responseJson.error).toBe("Unauthorized");
-		});
-
-		it("should return 500 for missing paymentReference", async () => {
-			const response = await appWithAuth.inject({
-				method: "GET",
-				url: "/cybersource/payments/details?sessionId=test-session",
-			});
-
-			expect(response.statusCode).toBe(500);
-		});
-
-		it("should confirm payment with valid paymentReference", async () => {
-			mockPaymentService.confirmPayment.mockResolvedValue({
-				redirectUrl: "https://example.com/success",
-			});
-
-			const response = await appWithAuth.inject({
-				method: "GET",
-				url: "/cybersource/payments/details?paymentReference=test-ref&sessionId=test-session",
-			});
-
-			expect(response.statusCode).toBe(200);
-			const responseJson = await response.json();
-			expect(responseJson.redirectUrl).toBe("https://example.com/success");
-			expect(mockPaymentService.confirmPayment).toHaveBeenCalledWith({
-				paymentReference: "test-ref",
-			});
-		});
-
-		it("should handle payment service errors", async () => {
-			mockPaymentService.confirmPayment.mockRejectedValue(
-				new Error("Payment service error"),
-			);
-
-			const response = await appWithAuth.inject({
-				method: "GET",
-				url: "/cybersource/payments/details?paymentReference=test-ref&sessionId=test-session",
-			});
-
-			expect(response.statusCode).toBe(500);
-		});
-	});
 
 	describe("POST /webhooks/cybersource", () => {
 		it("should accept webhook notification and return received: true", async () => {
@@ -289,11 +237,7 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 			expect(responseJson.captureContext).toBe(mockCaptureContext);
 			expect(
 				mockPaymentService.actionGetUnifiedCheckoutCaptureContext,
-			).toHaveBeenCalledWith({
-				totalAmount: 10000,
-				currency: "USD",
-				country: "US",
-			});
+			).toHaveBeenCalledWith();
 		});
 
 		it("should return 400 for invalid payload", async () => {
@@ -372,11 +316,7 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 			expect(responseJson.captureContext).toBe(mockCaptureContext);
 			expect(
 				mockPaymentService.actionGetCheckoutCaptureContext,
-			).toHaveBeenCalledWith({
-				totalAmount: 10000,
-				currency: "USD",
-				country: "US",
-			});
+			).toHaveBeenCalledWith();
 		});
 	});
 
@@ -491,17 +431,16 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 			expect(responseJson.payment).toEqual(mockPayment);
 			expect(mockPaymentService.createCommercetoolsPayment).toHaveBeenCalledWith(
 				"test-capture-token",
-				undefined,
-				undefined,
 			);
 		});
 
-		it("should authorize payment with billing and shipping info", async () => {
+		it("should authorize payment and get billing/shipping from cart", async () => {
 			const mockPayment = {
 				id: "payment-123",
 				version: 1,
 			};
 
+			// Even if billTo/shipTo are sent in the payload, they should be ignored
 			const billTo = {
 				firstName: "John",
 				lastName: "Doe",
@@ -535,10 +474,9 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 			expect(response.statusCode).toBe(200);
 			const responseJson = await response.json();
 			expect(responseJson.payment).toEqual(mockPayment);
+			// createCommercetoolsPayment should be called without billTo/shipTo
 			expect(mockPaymentService.createCommercetoolsPayment).toHaveBeenCalledWith(
 				"test-capture-token",
-				billTo,
-				shipTo,
 			);
 		});
 
