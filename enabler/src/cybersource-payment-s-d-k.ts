@@ -8,50 +8,12 @@ export interface CybersourcePaymentSDKOptions {
 export interface CybersourcePayment {
 	transientToken: string;
 	captureContentToken: string;
-	billTo?: {
-		firstName?: string;
-		lastName?: string;
-		address1?: string;
-		address2?: string;
-		address3?: string;
-		locality?: string; // city
-		administrativeArea?: string; // state/province
-		postalCode?: string;
-		country?: string;
-		phoneNumber?: string;
-		email?: string;
-	};
-	shipTo?: {
-		firstName?: string;
-		lastName?: string;
-		address1?: string;
-		address2?: string;
-		address3?: string;
-		locality?: string; // city
-		administrativeArea?: string; // state/province
-		postalCode?: string;
-		country?: string;
-		phoneNumber?: string;
-	};
 }
 
 export interface InitialCaptureContextRequest {
 	totalAmount: string;
 	currency: string;
 	country: string;
-	billTo?: {
-		firstName?: string;
-		lastName?: string;
-		address1?: string;
-		address2?: string;
-		address3?: string;
-		locality?: string; // city
-		administrativeArea?: string; // state/province
-		postalCode?: string;
-		country?: string;
-		phoneNumber?: string;
-		email?: string;
-	};
 }
 
 export class CybersourcePaymentSDK {
@@ -337,29 +299,13 @@ export class CybersourcePaymentSDK {
 		}
 
 		try {
-			const { transientToken, captureContentToken, billTo, shipTo } =
-				paymentDetails;
+			const { transientToken, captureContentToken } = paymentDetails;
 			const headers = this.getHeaders(this.sessionId);
 
-			const requestBody: {
-				transientToken: string;
-				captureContentToken: string;
-				billTo?: typeof billTo;
-				shipTo?: typeof shipTo;
-			} = {
+			const requestBody = {
 				transientToken,
 				captureContentToken,
 			};
-
-			// Add billing information if provided
-			if (billTo) {
-				requestBody.billTo = billTo;
-			}
-
-			// Add shipping information if provided
-			if (shipTo) {
-				requestBody.shipTo = shipTo;
-			}
 
 			const response = await fetch(`${this.processorUrl}/authorize`, {
 				method: "POST",
