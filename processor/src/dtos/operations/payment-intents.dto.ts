@@ -29,6 +29,7 @@ export const ActionCancelPaymentSchema = Type.Composite([
 	Type.Object({
 		action: Type.Literal("cancelPayment"),
 		merchantReference: Type.Optional(Type.String()),
+		reason: Type.String({ minLength: 1 }),
 	}),
 ]);
 
