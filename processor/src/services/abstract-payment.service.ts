@@ -158,6 +158,7 @@ export default abstract class AbstractPaymentService {
 			transactionType,
 			requestAmount,
 			request.merchantReference,
+			request.action === "cancelPayment" ? request.reason : undefined,
 		);
 
 		await this.ctPaymentService.updatePayment({
@@ -212,12 +213,14 @@ export default abstract class AbstractPaymentService {
 		transactionType: string,
 		requestAmount: AmountSchemaDTO,
 		merchantReference?: string,
+		reason?: string,
 	) {
 		switch (transactionType) {
 			case "CancelAuthorization": {
 				return await this.cancelPayment({
 					payment,
 					merchantReference,
+					reason,
 				});
 			}
 			case "Charge": {
