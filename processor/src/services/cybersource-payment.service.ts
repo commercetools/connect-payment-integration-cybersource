@@ -14,13 +14,11 @@ import packageJSON from "../../package.json";
 import { getConfig } from "../config/config";
 import { CybersourceClient } from "../config/cybersource.client";
 import type {
-	CaptureContextAmountDetailsSchemaType,
 	CybersourceCaptureContext,
 	CybersourcePaymentResponse,
 	CybersourcePaymentStatus,
 	CybersourceTransactionDTO,
 	PaymentResponseDTO,
-	ProcessPaymentRequestDTO,
 } from "../dtos/cybersource/cybersource-payment.dto";
 import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
 import {

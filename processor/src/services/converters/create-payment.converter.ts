@@ -1,27 +1,8 @@
-import type { Cart } from "@commercetools/connect-payments-sdk";
-
-// Type representing a cart with validated billing information
-type CartWithValidBilling = Cart & {
-	billingAddress: NonNullable<Cart["billingAddress"]> & {
-		firstName: string;
-		lastName: string;
-		streetName: string;
-		city: string;
-		country: string;
-		email: string;
-	};
-};
-
-// Type representing a cart with validated shipping information
-type CartWithValidShipping = Cart & {
-	shippingAddress: NonNullable<Cart["shippingAddress"]> & {
-		firstName: string;
-		lastName: string;
-		streetName: string;
-		city: string;
-		country: string;
-	};
-};
+import type { Cart } from "@commercetools/platform-sdk";
+import type {
+	CartWithValidBilling,
+	CartWithValidShipping,
+} from "../../dtos/cybersource/cybersource-payment.dto";
 
 export class CreatePaymentConverter {
 	/**
