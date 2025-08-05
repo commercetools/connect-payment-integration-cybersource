@@ -8,6 +8,11 @@ import type {
 	ApiResponseDTO,
 	ApiResponseHeadersDTO,
 } from "../dtos/cybersource/cybersource-payment.dto";
+import { log } from "../libs/logger";
+import {
+	createCybersourceError,
+	type CybersourceClientErrorData,
+} from "../errors/cybersource-api.error";
 
 export interface CybersourceConfig {
 	merchantId: string;
@@ -128,29 +133,8 @@ export class CybersourceClient {
 		this.client.interceptors.response.use(
 			(response) => response,
 			(error: AxiosError<CybersourceApiError>) => {
-				if (error.response) {
-					return Promise.reject(
-						new CybersourceError(
-							error.response.data?.message || "Cybersource API error",
-							error.response.status,
-							error.response.data?.code,
-							error.response.data,
-						),
-					);
-				}
-				if (error.request) {
-					return Promise.reject(
-						new CybersourceError("No response received from Cybersource API"),
-					);
-				}
-				return Promise.reject(
-					new CybersourceError(
-						"Error setting up request",
-						undefined,
-						undefined,
-						error,
-					),
-				);
+				// Don't intercept here - let individual methods handle errors
+				return Promise.reject(error);
 			},
 		);
 	}
@@ -333,3 +317,19 @@ export class CybersourceClient {
 		);
 	}
 }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const wrapCybersourceError = (e: any): Error => {
+	if (e instanceof CybersourceError && e.details) {
+		const errorData = e.details as CybersourceClientErrorData;
+		return createCybersourceError(errorData, e.statusCode);
+	}
+
+	if (axios.isAxiosError(e) && e.response?.data) {
+		const errorData = e.response.data as CybersourceClientErrorData;
+		return createCybersourceError(errorData, e.response.status);
+	}
+
+	log.error("Unexpected error calling CyberSource", e);
+	return e;
+};
