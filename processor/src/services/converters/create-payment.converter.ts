@@ -1,4 +1,5 @@
 import type { Cart } from "@commercetools/platform-sdk";
+import { ErrorRequiredField } from "@commercetools/connect-payments-sdk";
 import type {
 	CartWithValidBilling,
 	CartWithValidShipping,
@@ -13,7 +14,11 @@ export class CreatePaymentConverter {
 		cart: Cart,
 	): asserts cart is CartWithValidBilling {
 		if (!cart.billingAddress) {
-			throw new Error("Billing address is required for payment processing");
+			throw new ErrorRequiredField("billingAddress", {
+				fields: {
+					message: "Billing address is required for payment processing",
+				},
+			});
 		}
 
 		const requiredFields = [
@@ -34,9 +39,16 @@ export class CreatePaymentConverter {
 		}
 
 		if (missingFields.length > 0) {
-			throw new Error(
-				`Missing required billing information: ${missingFields.join(", ")}`,
-			);
+			const firstMissingField =
+				requiredFields.find(({ name }) => missingFields.includes(name))
+					?.field || "billing_field";
+
+			throw new ErrorRequiredField(firstMissingField, {
+				fields: {
+					message: `Missing required billing information: ${missingFields.join(", ")}`,
+					missingFields,
+				},
+			});
 		}
 	}
 
@@ -82,9 +94,12 @@ export class CreatePaymentConverter {
 		cart: Cart,
 	): asserts cart is CartWithValidShipping {
 		if (!cart.shippingAddress) {
-			throw new Error(
-				"This method should only be called when shipping address exists",
-			);
+			throw new ErrorRequiredField("shippingAddress", {
+				fields: {
+					message:
+						"This method should only be called when shipping address exists",
+				},
+			});
 		}
 
 		const requiredFields = [
@@ -104,9 +119,16 @@ export class CreatePaymentConverter {
 		}
 
 		if (missingFields.length > 0) {
-			throw new Error(
-				`Missing required shipping information: ${missingFields.join(", ")}`,
-			);
+			const firstMissingField =
+				requiredFields.find(({ name }) => missingFields.includes(name))
+					?.field || "shipping_field";
+
+			throw new ErrorRequiredField(firstMissingField, {
+				fields: {
+					message: `Missing required shipping information: ${missingFields.join(", ")}`,
+					missingFields,
+				},
+			});
 		}
 	}
 
@@ -162,9 +184,12 @@ export class CreatePaymentConverter {
 			cart.country;
 
 		if (!country) {
-			throw new Error(
-				"Country is required for payment processing but not found in cart",
-			);
+			throw new ErrorRequiredField("country", {
+				fields: {
+					message:
+						"Country is required for payment processing but not found in cart",
+				},
+			});
 		}
 
 		return country;
