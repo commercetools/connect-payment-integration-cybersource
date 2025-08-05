@@ -3,6 +3,7 @@ import {
 	type Cart,
 	type CommercetoolsCartService,
 	type CommercetoolsPaymentService,
+	CurrencyConverters,
 	healthCheckCommercetoolsPermissions,
 	type Payment,
 	statusHandler,
@@ -91,7 +92,11 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			const { currencyCode, centAmount, fractionDigits } =
 				await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
 
-			const totalAmount = Number((centAmount / 100).toFixed(fractionDigits));
+			const totalAmount = CurrencyConverters.convert(
+				centAmount,
+				fractionDigits,
+			);
+
 			const currency = currencyCode;
 
 			// Get country using converter's logic
@@ -168,13 +173,15 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const { centAmount, currencyCode, fractionDigits } =
 				await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
-			const totalAmount = Number((centAmount / 100).toFixed(fractionDigits));
+			const totalAmount = CurrencyConverters.convert(
+				centAmount,
+				fractionDigits,
+			);
+
 			const currency = currencyCode;
 
-			// Get country using converter's logic
 			const country = this.createPaymentConverter.getCountryCode(ctCart);
 
-			// Convert billing address using converter
 			const billTo = this.createPaymentConverter.convertBillingAddress(ctCart);
 
 			const targetOrigin = getConfig().cybersourceTargetOrigin as string;
