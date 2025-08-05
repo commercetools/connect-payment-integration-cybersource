@@ -133,7 +133,6 @@ export class CybersourceClient {
 		this.client.interceptors.response.use(
 			(response) => response,
 			(error: AxiosError<CybersourceApiError>) => {
-				// Don't intercept here - let individual methods handle errors
 				return Promise.reject(error);
 			},
 		);
@@ -318,7 +317,6 @@ export class CybersourceClient {
 	}
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const wrapCybersourceError = (e: any): Error => {
 	if (e instanceof CybersourceError && e.details) {
 		const errorData = e.details as CybersourceClientErrorData;
