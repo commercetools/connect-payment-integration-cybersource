@@ -1,12 +1,14 @@
 import {
 	type ComponentOptions,
 	type PaymentComponent,
-	type PaymentComponentBuilder,
 	PaymentMethod,
 } from "../../../payment-enabler/payment-enabler";
-import { BaseComponent } from "../../base";
-import type { BaseOptions } from "../../../payment-enabler/cybersource-payment-enabler.ts";
+import {
+	CybersourceBaseComponentBuilder,
+	DefaultCybersourceComponent,
+} from "../../cybersource-base";
 import type { CybersourcePayment } from "../../../cybersource-payment-s-d-k.ts";
+import { getCardFormTemplate } from "./card-template";
 
 interface CardDetection {
 	card?: Array<{
@@ -64,24 +66,36 @@ declare global {
 	}
 }
 
-export class CardBuilder implements PaymentComponentBuilder {
-	public componentHasSubmit = true;
-
-	constructor(private baseOptions: BaseOptions) {}
-
+export class CardBuilder extends CybersourceBaseComponentBuilder {
 	build(config: ComponentOptions): PaymentComponent {
-		return new Card(this.baseOptions, config);
+		const cardComponent = new Card({
+			paymentMethod: PaymentMethod.card,
+			sdk: this.baseOptions.sdk,
+			processorUrl: this.baseOptions.processorUrl,
+			sessionId: this.baseOptions.sessionId,
+			environment: this.baseOptions.environment,
+			authToken: this.baseOptions.authToken,
+			onComplete: this.baseOptions.onComplete,
+			onError: this.baseOptions.onError,
+			componentOptions: config,
+		});
+		cardComponent.init();
+		return cardComponent;
 	}
 }
 
-export class Card extends BaseComponent {
+export class Card extends DefaultCybersourceComponent {
 	private microformInstance: FlexMicroform | null = null;
 	private captureContext = "";
 	private isFlexLoaded = false;
+	
+	private cardBrand = "";
+	private flexFieldsValid: { number: boolean; securityCode: boolean } = {
+		number: false,
+		securityCode: false,
+	};
 
-	constructor(baseOptions: BaseOptions, componentOptions: ComponentOptions) {
-		super(PaymentMethod.card, baseOptions, componentOptions);
-	}
+	init(): void {}
 
 	async mount(selector: string) {
 		const container = document.querySelector(selector);
@@ -89,82 +103,7 @@ export class Card extends BaseComponent {
 			throw new Error(`Container with selector "${selector}" not found`);
 		}
 
-		container.innerHTML = `
-      <div class="cybersource-microform-container">
-        <form id="payment-form" class="space-y-4">
-          <!-- Payment Details Section -->
-          <div class="space-y-4">
-            <h3 class="text-lg font-semibold text-gray-800">Payment Details</h3>
-            <div>
-              <label for="cardholderName" class="block text-sm font-medium text-gray-700 mb-1">
-                Cardholder Name *
-              </label>
-              <input type="text" id="cardholderName" name="cardholderName" required 
-                     class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                     placeholder="Enter cardholder name" autocomplete="cc-name">
-            </div>
-            <div>
-              <label for="number-container" class="block text-sm font-medium text-gray-700 mb-1">
-                Card Number *
-              </label>
-              <div class="relative">
-                <div id="number-container" class="border border-gray-300 rounded-md px-3 py-2 min-h-[2.5rem] focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500"></div>
-                <div id="card-brand-icon" class="card-brand-icon hidden"></div>
-              </div>
-            </div>
-            <div class="grid grid-cols-3 gap-4">
-              <div>
-                <label for="expMonth" class="block text-sm font-medium text-gray-700 mb-1">
-                  Expiry Month *
-                </label>
-                <select id="expMonth" name="expMonth" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" autocomplete="cc-exp-month">
-                  <option value="">Month</option>
-                  <option value="01">01</option>
-                  <option value="02">02</option>
-                  <option value="03">03</option>
-                  <option value="04">04</option>
-                  <option value="05">05</option>
-                  <option value="06">06</option>
-                  <option value="07">07</option>
-                  <option value="08">08</option>
-                  <option value="09">09</option>
-                  <option value="10">10</option>
-                  <option value="11">11</option>
-                  <option value="12">12</option>
-                </select>
-              </div>
-              <div>
-                <label for="expYear" class="block text-sm font-medium text-gray-700 mb-1">
-                  Expiry Year *
-                </label>
-                <select id="expYear" name="expYear" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500" autocomplete="cc-exp-year">
-                  <option value="">Year</option>
-                  <option value="2024">2024</option>
-                  <option value="2025">2025</option>
-                  <option value="2026">2026</option>
-                  <option value="2027">2027</option>
-                  <option value="2028">2028</option>
-                  <option value="2029">2029</option>
-                  <option value="2030">2030</option>
-                  <option value="2031">2031</option>
-                  <option value="2032">2032</option>
-                  <option value="2033">2033</option>
-                  <option value="2034">2034</option>
-                </select>
-              </div>
-              <div>
-                <label for="securityCode-container" id="security-code-label" class="block text-sm font-medium text-gray-700 mb-1 security-code-label">
-                  CVV *
-                </label>
-                <div id="securityCode-container" class="border border-gray-300 rounded-md px-3 py-2 min-h-[2.5rem] focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500"></div>
-              </div>
-            </div>
-          </div>
-        </form>
-        <div id="errors-output" class="text-red-600 mt-2 text-sm" role="alert"></div>
-        <input type="hidden" id="flexresponse" name="flexresponse">
-      </div>
-    `;
+		container.innerHTML = getCardFormTemplate();
 
 		await this.initializeMicroform();
 	}
@@ -276,6 +215,11 @@ export class Card extends BaseComponent {
 			);
 			securityCodeField.load("#securityCode-container");
 
+			securityCodeField.on("change", (data) => {
+				const validationData = data as CardDetection;
+				this.flexFieldsValid.securityCode = validationData?.valid || false;
+			});
+
 			numberField.on("focus", () => {
 				this.highlightSecurityCodeLabel(false);
 			});
@@ -287,6 +231,34 @@ export class Card extends BaseComponent {
 			securityCodeField.on("blur", () => {
 				this.highlightSecurityCodeLabel(false);
 			});
+
+			const expMonthField = document.querySelector("#expMonth") as HTMLSelectElement;
+			const expYearField = document.querySelector("#expYear") as HTMLSelectElement;
+			
+			if (expMonthField) {
+				expMonthField.addEventListener("change", () => {
+					if (expMonthField.value) {
+						expMonthField.classList.remove("error", "border-red-500");
+					}
+				});
+			}
+			
+			if (expYearField) {
+				expYearField.addEventListener("change", () => {
+					if (expYearField.value) {
+						expYearField.classList.remove("error", "border-red-500");
+					}
+				});
+			}
+
+			const cardholderNameField = document.querySelector("#cardholderName") as HTMLInputElement;
+			if (cardholderNameField) {
+				cardholderNameField.addEventListener("input", () => {
+					if (cardholderNameField.value) {
+						cardholderNameField.classList.remove("error", "border-red-500");
+					}
+				});
+			}
 		} catch (error) {
 			this.showError("Failed to setup payment form.");
 		}
@@ -412,39 +384,65 @@ export class Card extends BaseComponent {
 		});
 	}
 
-	private showError(message: string) {
-		const errorOutput = document.querySelector("#errors-output");
-		if (errorOutput) {
-			errorOutput.textContent = message;
+
+
+	showValidation() {
+		const validationErrors = this.validateForm();
+		if (validationErrors.length > 0) {
+			this.showError(validationErrors.join(" "));
+		}
+
+		const fields = ["cardholderName", "expMonth", "expYear"];
+		fields.forEach((fieldId) => {
+			const field = document.querySelector(`#${fieldId}`) as HTMLInputElement | HTMLSelectElement;
+			if (field && !field.value) {
+				field.classList.add("error", "border-red-500");
+			}
+		});
+
+		if (!this.flexFieldsValid.number) {
+			const numberContainer = document.querySelector("#number-container");
+			if (numberContainer) {
+				numberContainer.classList.add("border-red-500");
+			}
+		}
+
+		if (!this.flexFieldsValid.securityCode) {
+			const securityCodeContainer = document.querySelector("#securityCode-container");
+			if (securityCodeContainer) {
+				securityCodeContainer.classList.add("border-red-500");
+			}
 		}
 	}
 
-
-	showValidation() {}
-
 	isValid() {
-		return true;
+		const flexFieldsValid = this.flexFieldsValid.number && this.flexFieldsValid.securityCode;
+		const formFieldsValid = this.validateForm().length === 0;
+		
+		return flexFieldsValid && formFieldsValid;
 	}
 
 	getState() {
+		const expMonth = (document.querySelector("#expMonth") as HTMLSelectElement)?.value;
+		const expYear = (document.querySelector("#expYear") as HTMLSelectElement)?.value;
+		
 		return {
 			card: {
-				endDigits: "",
-				brand: "",
-				expiryDate: "",
+				brand: this.cardBrand,
+				expiryDate: expMonth && expYear ? `${expMonth}/${expYear}` : "",
 			},
 		};
-	}
-
-	isAvailable() {
-		return Promise.resolve(true);
 	}
 
 	private handleCardDetection(data: CardDetection) {
 		const cardBrandIcon = document.querySelector("#card-brand-icon");
 		const securityCodeLabel = document.querySelector("#security-code-label");
 
+		this.flexFieldsValid.number = data?.valid || false;
+
 		if (!data || !data.card || data.card.length === 0) {
+			this.cardBrand = "";
+			
 			if (cardBrandIcon) {
 				cardBrandIcon.className = "card-brand-icon hidden";
 			}
@@ -455,7 +453,8 @@ export class Card extends BaseComponent {
 		}
 
 		const detectedCard = data.card[0];
-
+		this.cardBrand = detectedCard.name || "";
+		
 		if (cardBrandIcon) {
 			const brandClass = this.mapCardBrandToClass(detectedCard.name);
 			cardBrandIcon.className = `card-brand-icon ${brandClass}`;
