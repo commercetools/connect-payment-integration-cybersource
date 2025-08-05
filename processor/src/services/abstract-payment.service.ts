@@ -1,11 +1,21 @@
 import {
-	CommercetoolsCartService,
-	CommercetoolsPaymentService,
+	type CommercetoolsCartService,
+	type CommercetoolsPaymentService,
 	ErrorInvalidJsonInput,
 	ErrorInvalidOperation,
-	Payment,
+	type Payment,
 } from "@commercetools/connect-payments-sdk";
+import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
 import {
+	type AmountSchemaDTO,
+	type PaymentIntentResponseSchemaDTO,
+	PaymentModificationStatus,
+} from "../dtos/operations/payment-intents.dto";
+import type {
+	TransactionDraftDTO,
+	TransactionResponseDTO,
+} from "../dtos/operations/transaction.dto";
+import type {
 	CancelPaymentRequest,
 	CapturePaymentRequest,
 	ConfigResponse,
@@ -14,17 +24,6 @@ import {
 	RefundPaymentRequest,
 	StatusResponse,
 } from "./types/operation.type";
-import {
-	AmountSchemaDTO,
-	PaymentIntentResponseSchemaDTO,
-	PaymentModificationStatus,
-} from "../dtos/operations/payment-intents.dto";
-
-import { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
-import {
-	TransactionDraftDTO,
-	TransactionResponseDTO,
-} from "../dtos/operations/transaction.dto";
 
 export default abstract class AbstractPaymentService {
 	protected ctCartService: CommercetoolsCartService;
@@ -158,7 +157,6 @@ export default abstract class AbstractPaymentService {
 			transactionType,
 			requestAmount,
 			request.merchantReference,
-			request.action === "cancelPayment" ? request.reason : undefined,
 		);
 
 		await this.ctPaymentService.updatePayment({

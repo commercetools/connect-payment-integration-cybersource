@@ -201,15 +201,6 @@ export async function cybersourcePaymentRoutes(
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 		},
 		async (request, reply) => {
-			appLogger.info(
-				{
-					totalAmount: request.body?.totalAmount,
-					currency: request.body?.currency,
-					country: request.body?.country,
-				},
-				"Processing capture context request",
-			);
-
 			const captureContext =
 				await opts.paymentService.actionGetUnifiedCheckoutCaptureContext();
 			return reply.status(200).send({ captureContext });

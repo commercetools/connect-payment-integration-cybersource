@@ -898,7 +898,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				response = await this.cancelPayment({
 					payment,
 					merchantReference: action.merchantReference || payment.interfaceId,
-					reason: action.reason,
+					reason: "Payment cancelled",
 				});
 				break;
 			case "capturePayment":
