@@ -58,6 +58,10 @@ export type CybersourcePaymentServiceOptions = {
 	ctPaymentService: CommercetoolsPaymentService;
 	cybersourceClient?: CybersourceClient;
 };
+
+const CYBERSOURCE_FLEX_MICROFORM_CLIENT_VERSION = "v2";
+const CYBERSOURCE_UNIFIED_CHECKOUNT_CLIENT_VERSION = "0.26";
+
 export default class CybersourcePaymentService extends AbstractPaymentService {
 	private readonly cybersourceClient: CybersourceClient;
 	private readonly createPaymentConverter: CreatePaymentConverter;
@@ -94,52 +98,12 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const ctCart = await this.ctCartService.getCart({ id: cartId });
 
-			// Validate billing information using converter
 			this.createPaymentConverter.validateBillingInformation(ctCart);
 
-			const { currencyCode, centAmount, fractionDigits } =
-				await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
-
-			const totalAmount = CurrencyConverters.convert(
-				centAmount,
-				fractionDigits,
+			const captureContextRequest = await this.createCaptureContextData(
+				ctCart,
+				CYBERSOURCE_UNIFIED_CHECKOUNT_CLIENT_VERSION,
 			);
-
-			const currency = currencyCode;
-
-			// Get country using converter's logic
-			const country = this.createPaymentConverter.getCountryCode(ctCart);
-
-			// Convert billing address using converter
-			const billTo = this.createPaymentConverter.convertBillingAddress(ctCart);
-
-			const targetOrigin = getConfig().cybersourceTargetOrigin as string;
-			const captureContextRequest: CybersourceCaptureContext = {
-				clientVersion: "0.26",
-				targetOrigins: [`https://${targetOrigin}`],
-				allowedCardNetworks: this.getAllowedCardNetworks(),
-				allowedPaymentTypes: this.getAllowedPaymentTypes(),
-				country: country,
-				locale: ctCart.locale || "en",
-				captureMandate: {
-					billingType: "FULL",
-					requestEmail: true,
-					requestPhone: true,
-					requestShipping: true,
-					showAcceptedNetworkIcons: true,
-				},
-				completeMandate: {
-					type: "AUTH",
-					decisionManager: true,
-				},
-				orderInformation: {
-					amountDetails: {
-						totalAmount: totalAmount,
-						currency: currency,
-					},
-					billTo,
-				},
-			};
 
 			const response = await this.cybersourceClient.post<string>(
 				"/up/v1/capture-contexts",
@@ -161,6 +125,54 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		}
 	}
 
+	private async createCaptureContextData(
+		ctCart: Cart,
+		clientVersion: string,
+		paymentMethods?: string[],
+	): Promise<CybersourceCaptureContext> {
+		const { currencyCode, centAmount, fractionDigits } =
+			await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
+
+		const totalAmount = CurrencyConverters.convert(centAmount, fractionDigits);
+
+		const currency = currencyCode;
+
+		const country = this.createPaymentConverter.getCountryCode(ctCart);
+
+		const billTo = this.createPaymentConverter.convertBillingAddress(ctCart);
+
+		const targetOrigin = getConfig().cybersourceTargetOrigin as string;
+		const captureContextRequest: CybersourceCaptureContext = {
+			clientVersion: clientVersion,
+			targetOrigins: [`https://${targetOrigin}`],
+			allowedCardNetworks: this.getAllowedCardNetworks(),
+			allowedPaymentTypes: paymentMethods
+				? paymentMethods
+				: this.getAllowedPaymentTypes(),
+			country: country,
+			locale: ctCart.locale || "en",
+			captureMandate: {
+				billingType: "FULL",
+				requestEmail: true,
+				requestPhone: true,
+				requestShipping: true,
+				showAcceptedNetworkIcons: true,
+			},
+			completeMandate: {
+				type: "AUTH",
+				decisionManager: true,
+			},
+			orderInformation: {
+				amountDetails: {
+					totalAmount: totalAmount,
+					currency: currency,
+				},
+				billTo,
+			},
+		};
+		return captureContextRequest;
+	}
+
 	async actionGetCheckoutCaptureContext(): Promise<string> {
 		try {
 			const cartId = getCartIdFromContext();
@@ -174,46 +186,18 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			this.createPaymentConverter.validateBillingInformation(ctCart);
 
-			const { centAmount, currencyCode, fractionDigits } =
-				await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
-			const totalAmount = CurrencyConverters.convert(
-				centAmount,
-				fractionDigits,
+			const captureContextRequest = await this.createCaptureContextData(
+				ctCart,
+				CYBERSOURCE_FLEX_MICROFORM_CLIENT_VERSION,
+				["CARD"],
 			);
 
-			const currency = currencyCode;
-
-			const country = this.createPaymentConverter.getCountryCode(ctCart);
-
-			const billTo = this.createPaymentConverter.convertBillingAddress(ctCart);
-
-			const targetOrigin = getConfig().cybersourceTargetOrigin as string;
-			const captureContextRequest: CybersourceCaptureContext = {
-				clientVersion: "v2",
-				targetOrigins: [`https://${targetOrigin}`],
-				allowedCardNetworks: this.getAllowedCardNetworks(),
-				allowedPaymentTypes: ["CARD"],
-				country: country,
-				locale: ctCart.locale || "en",
-				captureMandate: {
-					billingType: "FULL",
-					requestEmail: true,
-					requestPhone: true,
-					requestShipping: true,
-					showAcceptedNetworkIcons: true,
+			appLogger.info(
+				{
+					captureContextRequest,
 				},
-				completeMandate: {
-					type: "AUTH",
-					decisionManager: true,
-				},
-				orderInformation: {
-					amountDetails: {
-						totalAmount: totalAmount,
-						currency: currency,
-					},
-					billTo,
-				},
-			};
+				"Capture Context Request",
+			);
 
 			const response = await this.cybersourceClient.post<string>(
 				"/microform/v2/sessions",

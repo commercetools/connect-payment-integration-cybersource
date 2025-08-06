@@ -226,7 +226,6 @@ export async function cybersourcePaymentRoutes(
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 		},
 		async (_, reply) => {
-		
 			const captureContext =
 				await opts.paymentService.actionGetCheckoutCaptureContext();
 			return reply.status(200).send({ captureContext });
