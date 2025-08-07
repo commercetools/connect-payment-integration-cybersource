@@ -400,10 +400,13 @@ export class Card extends DefaultCybersourceComponent {
 						const response =
 							await this.sdk.actionProcessPayment(paymentDetails);
 
-						if (response?.paymentReference) {
+
+						console.log(response);
+
+						if (response?.payment?.pspReference) {
 							this.onComplete?.({
 								isSuccess: true,
-								paymentReference: response.paymentReference,
+								paymentReference: response.payment.pspReference,
 							});
 						} else {
 							this.onComplete?.({ isSuccess: false });

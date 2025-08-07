@@ -1,3 +1,5 @@
+import {Payment} from "@commercetools/platform-sdk";
+
 export interface CybersourcePaymentSDKOptions {
 	environment: string;
 	authToken?: string;
@@ -327,7 +329,7 @@ export class CybersourcePaymentSDK {
 		}
 	}
 
-	async actionProcessPayment(paymentDetails: CybersourcePayment) {
+	async actionProcessPayment(paymentDetails: CybersourcePayment): Promise<{payment: Payment & {pspReference?: string}}> {
 		if (!this.processorUrl || !this.sessionId) {
 			throw new Error(
 				"SDK not initialized. Call init() first with processorUrl and sessionId.",
