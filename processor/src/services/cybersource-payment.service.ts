@@ -60,7 +60,7 @@ export type CybersourcePaymentServiceOptions = {
 };
 
 const CYBERSOURCE_FLEX_MICROFORM_CLIENT_VERSION = "v2";
-const CYBERSOURCE_UNIFIED_CHECKOUNT_CLIENT_VERSION = "0.26";
+const CYBERSOURCE_UNIFIED_CHECKOUT_CLIENT_VERSION = "0.26";
 
 export default class CybersourcePaymentService extends AbstractPaymentService {
 	private readonly cybersourceClient: CybersourceClient;
@@ -102,7 +102,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			const captureContextRequest = await this.createCaptureContextData(
 				ctCart,
-				CYBERSOURCE_UNIFIED_CHECKOUNT_CLIENT_VERSION,
+				CYBERSOURCE_UNIFIED_CHECKOUT_CLIENT_VERSION,
 			);
 
 			const response = await this.cybersourceClient.post<string>(
@@ -142,7 +142,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		const billTo = this.createPaymentConverter.convertBillingAddress(ctCart);
 
 		const targetOrigin = getConfig().cybersourceTargetOrigin as string;
-		const captureContextRequest: CybersourceCaptureContext = {
+		return {
 			clientVersion: clientVersion,
 			targetOrigins: [`https://${targetOrigin}`],
 			allowedCardNetworks: this.getAllowedCardNetworks(),
@@ -170,7 +170,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				billTo,
 			},
 		};
-		return captureContextRequest;
 	}
 
 	async actionGetCheckoutCaptureContext(): Promise<string> {
