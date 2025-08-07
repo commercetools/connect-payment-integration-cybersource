@@ -681,7 +681,7 @@ describe("CybersourcePaymentService", () => {
 
       const result = await service.createCommercetoolsPayment(mockToken);
 
-      expect(result).toEqual(mockPayment);
+      expect(result).toEqual({ ...mockPayment, pspReference: "cs-auth-123" });
       expect(mockCtCartService.getCart).toHaveBeenCalledWith({
         id: "cart-123",
       });

@@ -313,7 +313,9 @@ describe('Card', () => {
 
       mockSdk.isSessionActive.mockResolvedValue(true);
       mockSdk.actionProcessPayment.mockResolvedValue({
-        paymentReference: 'test-payment-ref'
+        payment: {
+          pspReference: 'test-payment-ref'
+        }
       });
 
       // Mock successful token creation
