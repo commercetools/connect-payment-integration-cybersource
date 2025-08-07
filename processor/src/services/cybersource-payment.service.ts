@@ -31,7 +31,8 @@ import {
 	type PaymentIntentResponseSchemaDTO,
 	PaymentModificationStatus,
 } from "../dtos/operations/payment-intents.dto";
-import type {
+import {
+	AuthorizedPayment,
 	TransactionDraftDTO,
 	TransactionResponseDTO,
 } from "../dtos/operations/transaction.dto";
@@ -621,7 +622,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		return response.data;
 	}
 
-	async createCommercetoolsPayment(transientToken: string): Promise<Payment> {
+	async createCommercetoolsPayment(
+		transientToken: string,
+	): Promise<AuthorizedPayment> {
 		try {
 			this.verifyCybersourceToken(transientToken);
 			const cartId = getCartIdFromContext();
@@ -685,7 +688,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				paymentId: ctPayment.id,
 			});
 
-			return ctPayment;
+			return { ...ctPayment, pspReference: authorization.id };
 		} catch (error) {
 			throw wrapCybersourceError(error);
 		}
