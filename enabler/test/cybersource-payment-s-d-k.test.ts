@@ -294,11 +294,13 @@ describe('CybersourcePaymentSDK', () => {
     test('should handle API error', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
-        statusText: 'Bad Request'
+        status: 400,
+        statusText: 'Bad Request',
+        text: () => Promise.resolve('Bad Request')
       });
 
       await expect(sdk.getCaptureContext()).rejects.toThrow(
-        'Failed to get capture context: Bad Request'
+        'Failed to get capture context: 400 Bad Request'
       );
     });
 

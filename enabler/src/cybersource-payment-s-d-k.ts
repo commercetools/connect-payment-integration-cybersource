@@ -266,26 +266,62 @@ export class CybersourcePaymentSDK {
 			});
 
 			if (!response.ok) {
-				throw new Error(
-					`Failed to get capture context: ${response.statusText}`,
-				);
+				const errorText = await response.text().catch(() => response.statusText);
+				const errorMessage = `Failed to get capture context: ${response.status} ${errorText}`;
+				
+				if (response.status === 401 || response.status === 403) {
+					throw new Error("Session expired or unauthorized. Please refresh the page.");
+				} else if (response.status >= 500) {
+					throw new Error("Payment service temporarily unavailable. Please try again later.");
+				} else {
+					throw new Error(errorMessage);
+				}
 			}
 
 			const responseData = await response.json();
 
+			if (!responseData?.captureContext) {
+				throw new Error("Invalid capture context response: missing capture context data");
+			}
+
 			const captureContext = responseData.captureContext;
 
-			const [, payloadBase64] = captureContext.split(".");
-			const payload = JSON.parse(atob(payloadBase64));
+			// Validate JWT structure
+			const jwtParts = captureContext.split(".");
+			if (jwtParts.length !== 3) {
+				throw new Error("Invalid capture context format");
+			}
+
+			const payloadBase64 = jwtParts[1];
+			let payload;
+			try {
+				payload = JSON.parse(atob(payloadBase64));
+			} catch (e) {
+				throw new Error("Failed to parse capture context data");
+			}
+
+			if (!payload?.ctx?.[0]?.data) {
+				throw new Error("Invalid capture context structure");
+			}
 
 			const ctx = payload.ctx[0].data;
 
+			if (!ctx.clientLibrary) {
+				throw new Error("Missing client library URL in capture context");
+			}
+
 			return {
 				clientLibrary: ctx.clientLibrary,
-				clientLibraryIntegrity: ctx.clientLibraryIntegrity,
+				clientLibraryIntegrity: ctx.clientLibraryIntegrity || "",
 				captureContext,
 			};
 		} catch (error) {
+			// Enhance error with more context
+			if (error instanceof TypeError && error.message.includes("fetch")) {
+				console.error("Network error getting capture context:", error);
+				throw new Error("Network error: Unable to connect to payment service. Please check your internet connection.");
+			}
+			
 			console.error("Error getting capture context:", error);
 			throw error;
 		}

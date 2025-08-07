@@ -9,6 +9,7 @@ import {
 } from "../../cybersource-base";
 import type { CybersourcePayment } from "../../../cybersource-payment-s-d-k.ts";
 import { getCardFormTemplate } from "./card-template";
+import { getShimmerTemplate, getErrorTemplate } from "../../shimmer-template";
 
 interface CardDetection {
 	card?: Array<{
@@ -103,13 +104,26 @@ export class Card extends DefaultCybersourceComponent {
 			throw new Error(`Container with selector "${selector}" not found`);
 		}
 
-		container.innerHTML = getCardFormTemplate();
+		container.innerHTML = `
+			<div id="loading-state" class="hidden">
+				${getShimmerTemplate()}
+			</div>
+			<div id="error-state" class="hidden"></div>
+			<div id="card-form-container">
+				${getCardFormTemplate()}
+			</div>
+		`;
 
 		await this.initializeMicroform();
 	}
 
 	private async initializeMicroform() {
 		try {
+			// Show loading state
+			this.setLoadingState(true);
+			this.hideFormContainer();
+			this.clearError();
+
 			const captureContextData = await this.sdk.getCaptureContext();
 
 			this.captureContext = captureContextData.captureContext;
@@ -120,8 +134,29 @@ export class Card extends DefaultCybersourceComponent {
 			);
 
 			this.setupMicroform();
+			
+			// Hide loading state and show form
+			this.setLoadingState(false);
+			this.showFormContainer();
 		} catch (error) {
-			this.showError("Failed to initialize payment form. Please try again.");
+			// Hide loading state and show error
+			this.setLoadingState(false);
+			this.hideFormContainer();
+			
+			// Display specific error message based on error type
+			let errorMessage = "Failed to initialize payment form. Please try again.";
+			if (error instanceof Error) {
+				if (error.message.includes("Session expired") || error.message.includes("session")) {
+					errorMessage = "Your session has expired. Please refresh the page to continue.";
+				} else if (error.message.includes("network") || error.message.includes("fetch")) {
+					errorMessage = "Network error occurred. Please check your connection and try again.";
+				} else if (error.message.includes("SDK not initialized")) {
+					errorMessage = "Payment system initialization failed. Please refresh the page.";
+				}
+			}
+			
+			this.showError(errorMessage);
+			this.showCaptureContextError(error);
 		}
 	}
 
@@ -515,6 +550,43 @@ export class Card extends DefaultCybersourceComponent {
 				securityCodeLabel.classList.add("highlighted");
 			} else {
 				securityCodeLabel.classList.remove("highlighted");
+			}
+		}
+	}
+
+	private hideFormContainer() {
+		const formContainer = document.querySelector("#card-form-container");
+		if (formContainer && formContainer.classList) {
+			formContainer.classList.add("hidden");
+		}
+	}
+
+	private showFormContainer() {
+		const formContainer = document.querySelector("#card-form-container");
+		if (formContainer && formContainer.classList) {
+			formContainer.classList.remove("hidden");
+		}
+	}
+
+	private showCaptureContextError(error: unknown) {
+		const errorContainer = document.querySelector("#error-state");
+		if (errorContainer) {
+			let errorMessage = "We couldn't load the payment method. Please refresh the page and try again.";
+			
+			// Check for specific error types
+			if (error instanceof Error) {
+				if (error.message.includes("Session expired") || error.message.includes("session")) {
+					errorMessage = "Your session has expired. Please refresh the page to continue.";
+				} else if (error.message.includes("network") || error.message.includes("fetch")) {
+					errorMessage = "Network error occurred. Please check your connection and try again.";
+				} else if (error.message.includes("SDK not initialized")) {
+					errorMessage = "Payment system initialization failed. Please refresh the page.";
+				}
+			}
+			
+			errorContainer.innerHTML = getErrorTemplate(errorMessage);
+			if (errorContainer.classList) {
+				errorContainer.classList.remove("hidden");
 			}
 		}
 	}

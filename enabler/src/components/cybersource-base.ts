@@ -30,6 +30,7 @@ export abstract class DefaultCybersourceComponent implements PaymentComponent {
 	protected onError: (error?: Error | { message: string; type?: string }) => void;
 	protected componentOptions: ComponentOptions;
 	protected paymentMethod: PaymentMethod;
+	protected isLoading = false;
 
 	constructor(opts: {
 		paymentMethod: PaymentMethod;
@@ -117,5 +118,22 @@ export abstract class DefaultCybersourceComponent implements PaymentComponent {
 		if (errorOutput) {
 			errorOutput.textContent = "";
 		}
+	}
+
+	protected showLoading(show: boolean, selector = "#loading-state") {
+		const loadingElement = document.querySelector(selector);
+		if (loadingElement && loadingElement.classList) {
+			if (show) {
+				loadingElement.classList.remove("hidden");
+			} else {
+				loadingElement.classList.add("hidden");
+			}
+		}
+		this.isLoading = show;
+	}
+
+	protected setLoadingState(loading: boolean) {
+		this.isLoading = loading;
+		this.showLoading(loading);
 	}
 }

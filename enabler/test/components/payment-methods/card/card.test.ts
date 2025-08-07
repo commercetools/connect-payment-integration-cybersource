@@ -16,9 +16,31 @@ vi.mock('../../../../src/cybersource-payment-s-d-k', () => ({
 }));
 
 // Mock global objects and functions
+const mockElement = {
+  innerHTML: '',
+  classList: {
+    add: vi.fn(),
+    remove: vi.fn()
+  },
+  textContent: ''
+};
+
 Object.defineProperty(global, 'document', {
   value: {
-    querySelector: vi.fn(),
+    querySelector: vi.fn((selector) => {
+      // Return null for loading-state to simulate it doesn't exist initially
+      if (selector === '#loading-state') {
+        return mockElement;
+      }
+      if (selector === '#error-state') {
+        return mockElement;
+      }
+      if (selector === '#card-form-container') {
+        return mockElement;
+      }
+      // Return the mockElement for other selectors
+      return mockElement;
+    }),
     getElementById: vi.fn(),
     createElement: vi.fn(),
     head: {
