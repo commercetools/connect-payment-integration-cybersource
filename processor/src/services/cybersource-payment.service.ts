@@ -7,7 +7,6 @@ import {
 	ErrorInvalidOperation,
 	ErrorRequiredField,
 	healthCheckCommercetoolsPermissions,
-	type Payment,
 	statusHandler,
 	type TransactionState,
 	type TransactionType,
@@ -31,7 +30,7 @@ import {
 	type PaymentIntentResponseSchemaDTO,
 	PaymentModificationStatus,
 } from "../dtos/operations/payment-intents.dto";
-import {
+import type {
 	AuthorizedPayment,
 	TransactionDraftDTO,
 	TransactionResponseDTO,

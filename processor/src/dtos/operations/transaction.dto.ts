@@ -1,3 +1,4 @@
+import type { Payment } from "@commercetools/connect-payments-sdk";
 import { type Static, Type } from "@sinclair/typebox";
 
 export const TransactionDraft = Type.Object({
@@ -11,6 +12,10 @@ export const TransactionDraft = Type.Object({
 	),
 	futureOrderNumber: Type.Optional(Type.String()),
 });
+
+export interface AuthorizedPayment extends Payment {
+	pspReference: string;
+}
 
 const TransactionStatePending = Type.Literal("Pending", {
 	description:
