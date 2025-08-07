@@ -410,7 +410,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			return {
 				outcome: this.convertCybersourceStatusToOutcome(response.data.status),
-				pspReference: payment.id,
+				pspReference: response.data.id,
 			};
 		} catch (error: unknown) {
 			throw wrapCybersourceError(error);
@@ -686,7 +686,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				paymentId: ctPayment.id,
 			});
 
-			return { ...ctPayment, pspReference: authorization.id };
+			return { ...ctPayment, pspReference: ctPayment.id };
 		} catch (error) {
 			throw wrapCybersourceError(error);
 		}
