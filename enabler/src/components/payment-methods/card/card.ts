@@ -88,6 +88,7 @@ export class CardBuilder extends CybersourceBaseComponentBuilder {
 export class Card extends DefaultCybersourceComponent {
 	private microformInstance: FlexMicroform | null = null;
 	private captureContext = "";
+	private paymentReference = "";
 	private isFlexLoaded = false;
 	
 	private cardBrand = "";
@@ -127,6 +128,7 @@ export class Card extends DefaultCybersourceComponent {
 			const captureContextData = await this.sdk.getCaptureContext();
 
 			this.captureContext = captureContextData.captureContext;
+			this.paymentReference = captureContextData.paymentReference || "";
 
 			await this.loadFlexSdk(
 				captureContextData.clientLibrary,
@@ -395,6 +397,7 @@ export class Card extends DefaultCybersourceComponent {
 						const paymentDetails: CybersourcePayment = {
 							transientToken: token,
 							captureContentToken: token,
+							paymentReference: this.paymentReference,
 						};
 
 						const response =
@@ -403,10 +406,10 @@ export class Card extends DefaultCybersourceComponent {
 
 						console.log(response);
 
-						if (response?.payment?.pspReference) {
+						if (response?.payment?.id) {
 							this.onComplete?.({
 								isSuccess: true,
-								paymentReference: response.payment.pspReference,
+								paymentReference: response.payment.id,  
 							});
 						} else {
 							this.onComplete?.({ isSuccess: false });

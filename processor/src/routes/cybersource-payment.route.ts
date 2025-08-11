@@ -184,7 +184,7 @@ export async function cybersourcePaymentRoutes(
 
 	fastify.post<{
 		Body: CaptureContextAmountDetailsSchemaType;
-		Reply: { captureContext: string } | ErrorResponseDTO;
+		Reply: { captureContext: string; paymentReference: string } | ErrorResponseDTO;
 	}>(
 		"/uc_capture_context",
 		{
@@ -193,6 +193,7 @@ export async function cybersourcePaymentRoutes(
 				response: {
 					200: Type.Object({
 						captureContext: Type.String(),
+						paymentReference: Type.String(),
 					}),
 					400: ErrorResponseSchema,
 					500: ErrorResponseSchema,
@@ -201,15 +202,15 @@ export async function cybersourcePaymentRoutes(
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 		},
 		async (request, reply) => {
-			const captureContext =
+			const result =
 				await opts.paymentService.actionGetUnifiedCheckoutCaptureContext();
-			return reply.status(200).send({ captureContext });
+			return reply.status(200).send(result);
 		},
 	);
 
 	fastify.post<{
 		Body: CaptureContextAmountDetailsSchemaType;
-		Reply: { captureContext: string } | ErrorResponseDTO;
+		Reply: { captureContext: string; paymentReference: string } | ErrorResponseDTO;
 	}>(
 		"/capture_context",
 		{
@@ -218,6 +219,7 @@ export async function cybersourcePaymentRoutes(
 				response: {
 					200: Type.Object({
 						captureContext: Type.String(),
+						paymentReference: Type.String(),
 					}),
 					400: ErrorResponseSchema,
 					500: ErrorResponseSchema,
@@ -226,9 +228,9 @@ export async function cybersourcePaymentRoutes(
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 		},
 		async (_, reply) => {
-			const captureContext =
+			const result =
 				await opts.paymentService.actionGetCheckoutCaptureContext();
-			return reply.status(200).send({ captureContext });
+			return reply.status(200).send(result);
 		},
 	);
 
@@ -251,6 +253,7 @@ export async function cybersourcePaymentRoutes(
 		async (request, reply) => {
 			const payment = await opts.paymentService.createCommercetoolsPayment(
 				request.body.transientToken,
+				request.body.paymentReference,
 			);
 
 			return reply.status(200).send({ payment });
@@ -277,12 +280,14 @@ export async function cybersourcePaymentRoutes(
 			appLogger.info(
 				{
 					route: "/authorize",
+					paymentReference: request.body.paymentReference,
 				},
 				"Processing payment request",
 			);
 
 			const payment = await opts.paymentService.createCommercetoolsPayment(
 				request.body.captureContentToken,
+				request.body.paymentReference,
 			);
 
 			return reply.status(200).send({ payment });

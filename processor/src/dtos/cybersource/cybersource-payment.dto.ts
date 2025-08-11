@@ -221,6 +221,7 @@ export const CaptureContextRequestSchema = Type.Object({
 export const ProcessPaymentRequestSchema = Type.Object({
 	transientToken: Type.String(),
 	captureContentToken: Type.String(),
+	paymentReference: Type.Optional(Type.String()),
 });
 
 export const ProcessPaymentResponseSchema = Type.Object({

@@ -87,7 +87,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		};
 	}
 
-	async actionGetUnifiedCheckoutCaptureContext(): Promise<string> {
+	async actionGetUnifiedCheckoutCaptureContext(): Promise<{
+		captureContext: string;
+		paymentReference: string;
+	}> {
 		try {
 			const cartId = getCartIdFromContext();
 			if (!cartId) {
@@ -99,6 +102,38 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			const ctCart = await this.ctCartService.getCart({ id: cartId });
 
 			this.createPaymentConverter.validateBillingInformation(ctCart);
+
+			// Get the planned payment amount
+			const amountPlanned = await this.ctCartService.getPaymentAmount({
+				cart: ctCart,
+			});
+
+			// Create a commercetools payment without transactions
+			const ctPayment = await this.ctPaymentService.createPayment({
+				amountPlanned,
+				paymentMethodInfo: {
+					paymentInterface: getPaymentInterfaceFromContext() || "cybersource",
+				},
+				...(ctCart.customerId && {
+					customer: {
+						typeId: "customer",
+						id: ctCart.customerId,
+					},
+				}),
+				...(!ctCart.customerId &&
+					ctCart.anonymousId && {
+						anonymousId: ctCart.anonymousId,
+					}),
+			});
+
+			// Link payment to cart
+			await this.ctCartService.addPayment({
+				resource: {
+					id: ctCart.id,
+					version: ctCart.version,
+				},
+				paymentId: ctPayment.id,
+			});
 
 			const captureContextRequest = await this.createCaptureContextData(
 				ctCart,
@@ -115,11 +150,15 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 					statusCode: response.statusCode,
 					headers: response.headers,
 					data: response.data,
+					paymentId: ctPayment.id,
 				},
-				"Capture Context Response",
+				"Capture Context Response with Payment",
 			);
 
-			return response.data;
+			return {
+				captureContext: response.data,
+				paymentReference: ctPayment.id,
+			};
 		} catch (error) {
 			throw wrapCybersourceError(error);
 		}
@@ -172,7 +211,10 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		};
 	}
 
-	async actionGetCheckoutCaptureContext(): Promise<string> {
+	async actionGetCheckoutCaptureContext(): Promise<{
+		captureContext: string;
+		paymentReference: string;
+	}> {
 		try {
 			const cartId = getCartIdFromContext();
 			if (!cartId) {
@@ -185,6 +227,38 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			this.createPaymentConverter.validateBillingInformation(ctCart);
 
+			// Get the planned payment amount
+			const amountPlanned = await this.ctCartService.getPaymentAmount({
+				cart: ctCart,
+			});
+
+			// Create a commercetools payment without transactions
+			const ctPayment = await this.ctPaymentService.createPayment({
+				amountPlanned,
+				paymentMethodInfo: {
+					paymentInterface: getPaymentInterfaceFromContext() || "cybersource",
+				},
+				...(ctCart.customerId && {
+					customer: {
+						typeId: "customer",
+						id: ctCart.customerId,
+					},
+				}),
+				...(!ctCart.customerId &&
+					ctCart.anonymousId && {
+						anonymousId: ctCart.anonymousId,
+					}),
+			});
+
+			// Link payment to cart
+			await this.ctCartService.addPayment({
+				resource: {
+					id: ctCart.id,
+					version: ctCart.version,
+				},
+				paymentId: ctPayment.id,
+			});
+
 			const captureContextRequest = await this.createCaptureContextData(
 				ctCart,
 				CYBERSOURCE_FLEX_MICROFORM_CLIENT_VERSION,
@@ -194,8 +268,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			appLogger.info(
 				{
 					captureContextRequest,
+					paymentId: ctPayment.id,
 				},
-				"Capture Context Request",
+				"Capture Context Request with Payment",
 			);
 
 			const response = await this.cybersourceClient.post<string>(
@@ -206,11 +281,15 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			appLogger.info(
 				{
 					statusCode: response.statusCode,
+					paymentId: ctPayment.id,
 				},
-				"Capture Context Response",
+				"Capture Context Response with Payment",
 			);
 
-			return response.data;
+			return {
+				captureContext: response.data,
+				paymentReference: ctPayment.id,
+			};
 		} catch (error) {
 			throw wrapCybersourceError(error);
 		}
@@ -622,6 +701,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 	async createCommercetoolsPayment(
 		transientToken: string,
+		paymentReference?: string,
 	): Promise<AuthorizedPayment> {
 		try {
 			this.verifyCybersourceToken(transientToken);
@@ -643,6 +723,56 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 			this.createPaymentConverter.validateBillingInformation(ctCart);
 
+			// If paymentReference is provided, update existing payment
+			if (paymentReference) {
+				// Get the existing payment
+				const existingPayment = await this.ctPaymentService.getPayment({
+					id: paymentReference,
+				});
+
+				if (!existingPayment) {
+					throw new ErrorInvalidOperation(
+						`Payment with reference ${paymentReference} not found`,
+					);
+				}
+
+				// Validate that the payment amount matches
+				if (
+					existingPayment.amountPlanned.centAmount !== amountPlanned.centAmount ||
+					existingPayment.amountPlanned.currencyCode !== amountPlanned.currencyCode
+				) {
+					throw new ErrorInvalidOperation(
+						`Payment amount mismatch. Expected ${amountPlanned.centAmount} ${amountPlanned.currencyCode}, got ${existingPayment.amountPlanned.centAmount} ${existingPayment.amountPlanned.currencyCode}`,
+					);
+				}
+
+				// Authorize the payment with CyberSource
+				const authorization = await this.authorizeCybersourcePayment(
+					transientToken,
+					ctCart,
+					amountPlanned,
+				);
+
+				const state = this.convertCybersourceStatusToTransactionState(
+					authorization.status,
+				);
+
+				// Update the existing payment with the authorization transaction
+				const updatedPayment = await this.ctPaymentService.updatePayment({
+					id: paymentReference,
+					pspReference: authorization.id,
+					transaction: {
+						type: "Authorization",
+						amount: amountPlanned,
+						state: state,
+						interactionId: authorization.id,
+					},
+				});
+
+				return { ...updatedPayment, pspReference: authorization.id };
+			}
+
+			// Fallback: Create new payment (for backward compatibility)
 			const authorization = await this.authorizeCybersourcePayment(
 				transientToken,
 				ctCart,
@@ -686,7 +816,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				paymentId: ctPayment.id,
 			});
 
-			return { ...ctPayment, pspReference: ctPayment.id };
+			return { ...ctPayment, pspReference: authorization.id };
 		} catch (error) {
 			throw wrapCybersourceError(error);
 		}

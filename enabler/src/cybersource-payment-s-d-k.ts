@@ -10,6 +10,7 @@ export interface CybersourcePaymentSDKOptions {
 export interface CybersourcePayment {
 	transientToken: string;
 	captureContentToken: string;
+	paymentReference?: string;
 }
 
 export interface InitialCaptureContextRequest {
@@ -250,6 +251,7 @@ export class CybersourcePaymentSDK {
 		clientLibrary: string;
 		clientLibraryIntegrity: string;
 		captureContext: string;
+		paymentReference?: string;
 	}> {
 		if (!this.processorUrl || !this.sessionId) {
 			throw new Error(
@@ -287,6 +289,7 @@ export class CybersourcePaymentSDK {
 			}
 
 			const captureContext = responseData.captureContext;
+			const paymentReference = responseData.paymentReference;
 
 			// Validate JWT structure
 			const jwtParts = captureContext.split(".");
@@ -316,6 +319,7 @@ export class CybersourcePaymentSDK {
 				clientLibrary: ctx.clientLibrary,
 				clientLibraryIntegrity: ctx.clientLibraryIntegrity || "",
 				captureContext,
+				paymentReference,
 			};
 		} catch (error) {
 			// Enhance error with more context
@@ -337,12 +341,13 @@ export class CybersourcePaymentSDK {
 		}
 
 		try {
-			const { transientToken, captureContentToken } = paymentDetails;
+			const { transientToken, captureContentToken, paymentReference } = paymentDetails;
 			const headers = this.getHeaders(this.sessionId);
 
 			const requestBody = {
 				transientToken,
 				captureContentToken,
+				paymentReference,
 			};
 
 			const response = await fetch(`${this.processorUrl}/authorize`, {
