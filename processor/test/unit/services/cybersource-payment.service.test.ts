@@ -222,7 +222,7 @@ describe("CybersourcePaymentService", () => {
 
 
   describe("actionGetUnifiedCheckoutCaptureContext", () => {
-    it("should return capture context for unified checkout", async () => {
+    it("should return capture context for unified checkout with payment reference", async () => {
       const mockCart = {
         id: "mock-cart-id",
         version: 1,
@@ -240,6 +240,18 @@ describe("CybersourcePaymentService", () => {
         },
       };
 
+      const mockPayment = {
+        id: "mock-payment-id",
+        version: 1,
+        amountPlanned: {
+          type: "centPrecision",
+          currencyCode: "USD",
+          centAmount: 1000000,
+          fractionDigits: 2,
+        },
+        transactions: [],
+      };
+
       const mockResponse = {
         statusCode: 200,
         headers: {},
@@ -248,17 +260,27 @@ describe("CybersourcePaymentService", () => {
 
       vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
       vi.mocked(mockCtCartService.getCart).mockResolvedValue(mockCart as Cart);
+      vi.mocked(mockCtCartService.getPaymentAmount).mockResolvedValue({
+        currencyCode: "USD",
+        centAmount: 1000000,
+        fractionDigits: 2,
+      });
       vi.mocked(mockCtCartService.getPlannedPaymentAmount).mockResolvedValue({
         currencyCode: "USD",
         centAmount: 1000000,
         fractionDigits: 2,
       });
+      vi.mocked(mockCtPaymentService.createPayment).mockResolvedValue(mockPayment as Payment);
+      vi.mocked(mockCtCartService.addPayment).mockResolvedValue(undefined);
       vi.mocked(mockCybersourceClient.post).mockResolvedValue(mockResponse);
 
       const result =
         await service.actionGetUnifiedCheckoutCaptureContext();
 
-      expect(result).toBe("mock-capture-context-token");
+      expect(result).toEqual({
+        captureContext: "mock-capture-context-token",
+        paymentReference: "mock-payment-id",
+      });
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
         "/up/v1/capture-contexts",
         expect.objectContaining({
@@ -302,8 +324,9 @@ describe("CybersourcePaymentService", () => {
         expect.objectContaining({
           statusCode: 200,
           data: "mock-capture-context-token",
+          paymentId: "mock-payment-id",
         }),
-        "Capture Context Response",
+        "Capture Context Response with Payment",
       );
     });
 
@@ -330,18 +353,33 @@ describe("CybersourcePaymentService", () => {
         data: "mock-capture-context-token",
       };
 
+      const mockPayment = {
+        id: "mock-payment-id",
+        version: 1,
+      };
+
       vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
       vi.mocked(mockCtCartService.getCart).mockResolvedValue(mockCart as Cart);
+      vi.mocked(mockCtCartService.getPaymentAmount).mockResolvedValue({
+        currencyCode: "USD",
+        centAmount: 1000000,
+        fractionDigits: 2,
+      });
       vi.mocked(mockCtCartService.getPlannedPaymentAmount).mockResolvedValue({
         currencyCode: "USD",
         centAmount: 1000000,
         fractionDigits: 2,
       });
+      vi.mocked(mockCtPaymentService.createPayment).mockResolvedValue(mockPayment as Payment);
+      vi.mocked(mockCtCartService.addPayment).mockResolvedValue(undefined);
       vi.mocked(mockCybersourceClient.post).mockResolvedValue(mockResponse);
 
       const result = await service.actionGetUnifiedCheckoutCaptureContext();
 
-      expect(result).toBe("mock-capture-context-token");
+      expect(result).toEqual({
+        captureContext: "mock-capture-context-token",
+        paymentReference: "mock-payment-id",
+      });
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
         "/up/v1/capture-contexts",
         expect.objectContaining({
@@ -375,16 +413,32 @@ describe("CybersourcePaymentService", () => {
 
       vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
       vi.mocked(mockCtCartService.getCart).mockResolvedValue(mockCart as Cart);
+      vi.mocked(mockCtCartService.getPaymentAmount).mockResolvedValue({
+        currencyCode: "USD",
+        centAmount: 1000000,
+        fractionDigits: 2,
+      });
       vi.mocked(mockCtCartService.getPlannedPaymentAmount).mockResolvedValue({
         currencyCode: "USD",
         centAmount: 1000000,
         fractionDigits: 2,
       });
+      
+      const mockPayment = {
+        id: "mock-payment-id",
+        version: 1,
+      };
+      vi.mocked(mockCtPaymentService.createPayment).mockResolvedValue(mockPayment as Payment);
+      vi.mocked(mockCtCartService.addPayment).mockResolvedValue(undefined);
+      
       vi.mocked(mockCybersourceClient.post).mockResolvedValue(mockResponse);
 
       const result = await service.actionGetUnifiedCheckoutCaptureContext();
 
-      expect(result).toBe("mock-capture-context-token");
+      expect(result).toEqual({
+        captureContext: "mock-capture-context-token",
+        paymentReference: "mock-payment-id",
+      });
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
         "/up/v1/capture-contexts",
         expect.objectContaining({
@@ -424,11 +478,23 @@ describe("CybersourcePaymentService", () => {
 
       vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
       vi.mocked(mockCtCartService.getCart).mockResolvedValue(mockCart as Cart);
+      vi.mocked(mockCtCartService.getPaymentAmount).mockResolvedValue({
+        currencyCode: "USD",
+        centAmount: 1000000,
+        fractionDigits: 2,
+      });
       vi.mocked(mockCtCartService.getPlannedPaymentAmount).mockResolvedValue({
         currencyCode: "USD",
         centAmount: 1000000,
         fractionDigits: 2,
       });
+      
+      const mockPayment = {
+        id: "mock-payment-id",
+        version: 1,
+      };
+      vi.mocked(mockCtPaymentService.createPayment).mockResolvedValue(mockPayment as Payment);
+      vi.mocked(mockCtCartService.addPayment).mockResolvedValue(undefined);
       
       const mockError = new Error("API Error");
       vi.mocked(mockCybersourceClient.post).mockRejectedValue(mockError);
@@ -457,11 +523,23 @@ describe("CybersourcePaymentService", () => {
 
       vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
       vi.mocked(mockCtCartService.getCart).mockResolvedValue(mockCart as Cart);
+      vi.mocked(mockCtCartService.getPaymentAmount).mockResolvedValue({
+        currencyCode: "EUR",
+        centAmount: 25000,
+        fractionDigits: 2,
+      });
       vi.mocked(mockCtCartService.getPlannedPaymentAmount).mockResolvedValue({
         currencyCode: "EUR",
         centAmount: 25000,
         fractionDigits: 2,
       });
+
+      const mockPayment = {
+        id: "mock-payment-id",
+        version: 1,
+      };
+      vi.mocked(mockCtPaymentService.createPayment).mockResolvedValue(mockPayment as Payment);
+      vi.mocked(mockCtCartService.addPayment).mockResolvedValue(undefined);
 
       const mockResponse = {
         statusCode: 200,
@@ -473,9 +551,12 @@ describe("CybersourcePaymentService", () => {
       // Call without request body - data fetched from cart
       const result = await service.actionGetUnifiedCheckoutCaptureContext();
 
-      expect(result).toBe("mock-capture-context-token");
+      expect(result).toEqual({
+        captureContext: "mock-capture-context-token",
+        paymentReference: "mock-payment-id",
+      });
       expect(mockCtCartService.getCart).toHaveBeenCalledWith({ id: "mock-cart-id" });
-      expect(mockCtCartService.getPlannedPaymentAmount).toHaveBeenCalledWith({ cart: mockCart });
+      expect(mockCtCartService.getPaymentAmount).toHaveBeenCalledWith({ cart: mockCart });
       
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
         "/up/v1/capture-contexts",
@@ -539,7 +620,7 @@ describe("CybersourcePaymentService", () => {
   });
 
   describe("actionGetCheckoutCaptureContext", () => {
-    it("should return capture context for checkout", async () => {
+    it("should return capture context for checkout with payment reference", async () => {
       const mockCart = {
         id: "mock-cart-id",
         version: 1,
@@ -558,6 +639,18 @@ describe("CybersourcePaymentService", () => {
         },
       };
 
+      const mockPayment = {
+        id: "mock-payment-id",
+        version: 1,
+        amountPlanned: {
+          type: "centPrecision",
+          currencyCode: "USD",
+          centAmount: 1000000,
+          fractionDigits: 2,
+        },
+        transactions: [],
+      };
+
       const mockResponse = {
         statusCode: 200,
         headers: {},
@@ -566,16 +659,45 @@ describe("CybersourcePaymentService", () => {
 
       vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
       vi.mocked(mockCtCartService.getCart).mockResolvedValue(mockCart as Cart);
+      vi.mocked(mockCtCartService.getPaymentAmount).mockResolvedValue({
+        currencyCode: "USD",
+        centAmount: 1000000,
+        fractionDigits: 2,
+      });
       vi.mocked(mockCtCartService.getPlannedPaymentAmount).mockResolvedValue({
         currencyCode: "USD",
         centAmount: 1000000,
         fractionDigits: 2,
       });
+      vi.mocked(mockCtPaymentService.createPayment).mockResolvedValue(mockPayment as Payment);
+      vi.mocked(mockCtCartService.addPayment).mockResolvedValue(undefined);
       vi.mocked(mockCybersourceClient.post).mockResolvedValue(mockResponse);
 
       const result = await service.actionGetCheckoutCaptureContext();
 
-      expect(result).toBe("mock-capture-context-token");
+      expect(result).toEqual({
+        captureContext: "mock-capture-context-token",
+        paymentReference: "mock-payment-id",
+      });
+      expect(mockCtPaymentService.createPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amountPlanned: {
+            currencyCode: "USD",
+            centAmount: 1000000,
+            fractionDigits: 2,
+          },
+          paymentMethodInfo: {
+            paymentInterface: "cybersource",
+          },
+        }),
+      );
+      expect(mockCtCartService.addPayment).toHaveBeenCalledWith({
+        resource: {
+          id: "mock-cart-id",
+          version: 1,
+        },
+        paymentId: "mock-payment-id",
+      });
       expect(mockCybersourceClient.post).toHaveBeenCalledWith(
         "/microform/v2/sessions",
         expect.objectContaining({
@@ -597,6 +719,11 @@ describe("CybersourcePaymentService", () => {
 
       vi.mocked(contextModule.getCartIdFromContext).mockReturnValue("mock-cart-id");
       vi.mocked(mockCtCartService.getCart).mockResolvedValue(mockCart as Cart);
+      vi.mocked(mockCtCartService.getPaymentAmount).mockResolvedValue({
+        currencyCode: "GBP",
+        centAmount: 15000,
+        fractionDigits: 2,
+      });
       vi.mocked(mockCtCartService.getPlannedPaymentAmount).mockResolvedValue({
         currencyCode: "GBP",
         centAmount: 15000,
@@ -699,6 +826,68 @@ describe("CybersourcePaymentService", () => {
           ]),
         }),
       );
+    });
+
+    it("should update existing payment when payment reference is provided", async () => {
+      const mockPayload = { iss: "cybersource", exp: 1234567890 };
+      const mockToken = `header.${btoa(JSON.stringify(mockPayload))}.signature`;
+      const paymentReference = "existing-payment-id";
+
+      const existingPayment = {
+        ...mockPayment,
+        id: paymentReference,
+        amountPlanned: {
+          type: "centPrecision",
+          currencyCode: "USD",
+          centAmount: 10000,
+          fractionDigits: 2,
+        },
+        transactions: [],
+      };
+
+      const mockAuthResponse = {
+        id: "cs-auth-123",
+        status: "AUTHORIZED",
+      };
+
+      vi.mocked(mockCtPaymentService.getPayment).mockResolvedValue(existingPayment);
+      vi.mocked(mockCybersourceClient.post).mockResolvedValue({
+        data: mockAuthResponse,
+      });
+      vi.mocked(mockCtPaymentService.updatePayment).mockResolvedValue({
+        ...existingPayment,
+        transactions: [
+          {
+            id: "txn-auth-123",
+            type: "Authorization",
+            amount: {
+              type: "centPrecision",
+              currencyCode: "USD",
+              centAmount: 10000,
+              fractionDigits: 2,
+            },
+            state: "Pending",
+            interactionId: "cs-auth-123",
+            timestamp: "2024-01-01T00:00:00Z",
+          },
+        ],
+      });
+
+      const result = await service.createCommercetoolsPayment(mockToken, paymentReference);
+
+      expect(result.pspReference).toBe("cs-auth-123");
+      expect(mockCtPaymentService.getPayment).toHaveBeenCalledWith({
+        id: paymentReference,
+      });
+      expect(mockCtPaymentService.updatePayment).toHaveBeenCalledWith({
+        id: paymentReference,
+        pspReference: "cs-auth-123",
+        transaction: expect.objectContaining({
+          type: "Authorization",
+          interactionId: "cs-auth-123",
+        }),
+      });
+      expect(mockCtPaymentService.createPayment).not.toHaveBeenCalled();
     });
 
     it("should throw error when cart ID is missing", async () => {

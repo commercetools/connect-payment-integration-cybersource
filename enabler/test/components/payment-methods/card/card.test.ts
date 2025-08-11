@@ -163,7 +163,8 @@ describe('Card', () => {
       mockSdk.getCaptureContext.mockResolvedValue({
         clientLibrary: 'https://test-lib.com',
         clientLibraryIntegrity: 'test-hash',
-        captureContext: 'test-context'
+        captureContext: 'test-context',
+        paymentReference: 'mock-payment-id'
       });
 
       global.atob = vi.fn().mockReturnValue('{"ctx":[{"data":{"clientLibrary":"https://test-lib.com","clientLibraryIntegrity":"test-hash"}}]}');
@@ -293,6 +294,9 @@ describe('Card', () => {
         createToken: vi.fn()
       };
       (card as any).microformInstance = mockMicroform;
+      
+      // Set the payment reference that would be set during mount
+      (card as any).paymentReference = 'mock-payment-id';
 
       // Mock DOM elements for the test
       const mockFlexElement = { value: '' };
@@ -314,7 +318,8 @@ describe('Card', () => {
       mockSdk.isSessionActive.mockResolvedValue(true);
       mockSdk.actionProcessPayment.mockResolvedValue({
         payment: {
-          pspReference: 'test-payment-ref'
+          id: 'test-payment-id',
+          pspReference: 'test-psp-ref'
         }
       });
 
@@ -328,12 +333,13 @@ describe('Card', () => {
 
       expect(mockSdk.actionProcessPayment).toHaveBeenCalledWith({
         transientToken: 'test-token',
-        captureContentToken: 'test-token'
+        captureContentToken: 'test-token',
+        paymentReference: 'mock-payment-id'
       });
 
       expect(baseOptions.onComplete).toHaveBeenCalledWith({
         isSuccess: true,
-        paymentReference: 'test-payment-ref'
+        paymentReference: 'test-payment-id'
       });
     });
 

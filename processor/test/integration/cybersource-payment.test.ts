@@ -215,9 +215,11 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 
 		it("should return capture context for valid request", async () => {
 			const mockCaptureContext = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9...";
-			mockPaymentService.actionGetUnifiedCheckoutCaptureContext.mockResolvedValue(
-				mockCaptureContext,
-			);
+			const mockPaymentReference = "mock-payment-id";
+			mockPaymentService.actionGetUnifiedCheckoutCaptureContext.mockResolvedValue({
+				captureContext: mockCaptureContext,
+				paymentReference: mockPaymentReference,
+			});
 
 			const response = await appWithAuth.inject({
 				method: "POST",
@@ -235,6 +237,7 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 			expect(response.statusCode).toBe(200);
 			const responseJson = await response.json();
 			expect(responseJson.captureContext).toBe(mockCaptureContext);
+			expect(responseJson.paymentReference).toBe(mockPaymentReference);
 			expect(
 				mockPaymentService.actionGetUnifiedCheckoutCaptureContext,
 			).toHaveBeenCalledWith();
@@ -294,9 +297,11 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 
 		it("should return capture context for valid request", async () => {
 			const mockCaptureContext = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9...";
-			mockPaymentService.actionGetCheckoutCaptureContext.mockResolvedValue(
-				mockCaptureContext,
-			);
+			const mockPaymentReference = "mock-payment-id";
+			mockPaymentService.actionGetCheckoutCaptureContext.mockResolvedValue({
+				captureContext: mockCaptureContext,
+				paymentReference: mockPaymentReference,
+			});
 
 			const response = await appWithAuth.inject({
 				method: "POST",
@@ -314,6 +319,7 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 			expect(response.statusCode).toBe(200);
 			const responseJson = await response.json();
 			expect(responseJson.captureContext).toBe(mockCaptureContext);
+			expect(responseJson.paymentReference).toBe(mockPaymentReference);
 			expect(
 				mockPaymentService.actionGetCheckoutCaptureContext,
 			).toHaveBeenCalledWith();
@@ -367,6 +373,7 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 			expect(responseJson.payment).toEqual(mockPayment);
 			expect(mockPaymentService.createCommercetoolsPayment).toHaveBeenCalledWith(
 				"test-transient-token",
+				undefined, // paymentReference is undefined when not provided
 			);
 		});
 
@@ -431,6 +438,7 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 			expect(responseJson.payment).toEqual(mockPayment);
 			expect(mockPaymentService.createCommercetoolsPayment).toHaveBeenCalledWith(
 				"test-capture-token",
+				undefined, // paymentReference is undefined when not provided
 			);
 		});
 
@@ -477,6 +485,49 @@ describe("CyberSource Payment Routes Integration Tests", () => {
 			// createCommercetoolsPayment should be called without billTo/shipTo
 			expect(mockPaymentService.createCommercetoolsPayment).toHaveBeenCalledWith(
 				"test-capture-token",
+				undefined, // paymentReference is undefined when not provided
+			);
+		});
+
+		it("should process payment with paymentReference", async () => {
+			const mockPayment = {
+				id: "payment-123",
+				version: 1,
+				amountPlanned: {
+					type: "centPrecision",
+					currencyCode: "USD",
+					centAmount: 10000,
+					fractionDigits: 2,
+				},
+				paymentStatus: {},
+				transactions: [],
+				interfaceInteractions: [],
+			};
+
+			mockPaymentService.createCommercetoolsPayment.mockResolvedValue(
+				mockPayment,
+			);
+
+			const response = await appWithAuth.inject({
+				method: "POST",
+				url: "/cybersource/authorize",
+				payload: {
+					transientToken: "test-transient-token",
+					captureContentToken: "test-capture-token",
+					paymentReference: "existing-payment-id",
+				},
+				headers: {
+					"x-session-id": "test-session",
+				},
+			});
+
+			expect(response.statusCode).toBe(200);
+			const responseJson = await response.json();
+			expect(responseJson.payment).toEqual(mockPayment);
+			// createCommercetoolsPayment should be called with paymentReference
+			expect(mockPaymentService.createCommercetoolsPayment).toHaveBeenCalledWith(
+				"test-capture-token",
+				"existing-payment-id",
 			);
 		});
 
