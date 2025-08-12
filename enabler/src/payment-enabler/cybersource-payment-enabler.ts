@@ -67,11 +67,10 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 				{
 					method: "GET",
 					headers,
-				},
+				}
 			);
 
 			if (!configResponse.ok) {
-				console.error(`Failed to fetch config: ${configResponse.statusText}`);
 				throw new Error(`Failed to fetch config: ${configResponse.statusText}`);
 			}
 
@@ -116,25 +115,7 @@ export class CybersourcePaymentEnabler implements PaymentEnabler {
 			};
 		} catch (error) {
 			console.error("Error fetching config:", error);
-			const sdkOptions = {
-				environment: "test",
-				authToken: options.authToken,
-			};
-
-			const sdk = new CybersourcePaymentSDK(sdkOptions);
-
-			return {
-				baseOptions: {
-					sdk,
-					processorUrl: options.processorUrl,
-					sessionId: options.sessionId,
-					environment: sdkOptions.environment,
-					authToken: options.authToken,
-					onComplete: options.onComplete || (() => {}),
-					onError: options.onError || (() => {}),
-				},
-				supportedComponents: new Map([["card", CardBuilder]]),
-			};
+			throw error;
 		}
 	};
 

@@ -16,37 +16,6 @@ export async function cybersourcePaymentRoutes(
 	fastify: FastifyInstance,
 	opts: FastifyPluginOptions & PaymentRoutesOptions,
 ) {
-	fastify.get<{
-		Reply: { redirectUrl: string } | ErrorResponseDTO;
-		Querystring: {
-			paymentReference: string;
-			[key: string]: string;
-		};
-	}>(
-		"/payments/details",
-		{
-			schema: {
-				querystring: Type.Object({
-					paymentReference: Type.String(),
-				}),
-				response: {
-					200: Type.Object({
-						redirectUrl: Type.String(),
-					}),
-					500: ErrorResponseSchema,
-				},
-			},
-			preHandler: [opts.sessionQueryParamAuthHook.authenticate()],
-		},
-		async (request, reply) => {
-			const result = await opts.paymentService.confirmPayment({
-				paymentReference: request.query.paymentReference,
-			});
-
-			return reply.status(200).send(result);
-		},
-	);
-
 	/**
 	 * Webhook endpoint to receive notifications from Cybersource
 	 * This endpoint doesn't require session authentication as it's called by Cybersource
@@ -215,7 +184,7 @@ export async function cybersourcePaymentRoutes(
 
 	fastify.post<{
 		Body: CaptureContextAmountDetailsSchemaType;
-		Reply: { captureContext: string } | ErrorResponseDTO;
+		Reply: { captureContext: string; paymentReference: string } | ErrorResponseDTO;
 	}>(
 		"/uc_capture_context",
 		{
@@ -224,6 +193,7 @@ export async function cybersourcePaymentRoutes(
 				response: {
 					200: Type.Object({
 						captureContext: Type.String(),
+						paymentReference: Type.String(),
 					}),
 					400: ErrorResponseSchema,
 					500: ErrorResponseSchema,
@@ -232,26 +202,15 @@ export async function cybersourcePaymentRoutes(
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 		},
 		async (request, reply) => {
-			appLogger.info(
-				{
-					totalAmount: request.body.totalAmount,
-					currency: request.body.currency,
-					country: request.body.country,
-				},
-				"Processing capture context request",
-			);
-
-			const captureContext =
-				await opts.paymentService.actionGetUnifiedCheckoutCaptureContext(
-					request.body,
-				);
-			return reply.status(200).send({ captureContext });
+			const result =
+				await opts.paymentService.actionGetUnifiedCheckoutCaptureContext();
+			return reply.status(200).send(result);
 		},
 	);
 
 	fastify.post<{
 		Body: CaptureContextAmountDetailsSchemaType;
-		Reply: { captureContext: string } | ErrorResponseDTO;
+		Reply: { captureContext: string; paymentReference: string } | ErrorResponseDTO;
 	}>(
 		"/capture_context",
 		{
@@ -260,6 +219,7 @@ export async function cybersourcePaymentRoutes(
 				response: {
 					200: Type.Object({
 						captureContext: Type.String(),
+						paymentReference: Type.String(),
 					}),
 					400: ErrorResponseSchema,
 					500: ErrorResponseSchema,
@@ -267,19 +227,10 @@ export async function cybersourcePaymentRoutes(
 			},
 			preHandler: [opts.sessionHeaderAuthHook.authenticate()],
 		},
-		async (request, reply) => {
-			appLogger.info(
-				{
-					totalAmount: request.body.totalAmount,
-					currency: request.body.currency,
-					country: request.body.country,
-				},
-				"Processing capture context request",
-			);
-
-			const captureContext =
-				await opts.paymentService.actionGetCheckoutCaptureContext(request.body);
-			return reply.status(200).send({ captureContext });
+		async (_, reply) => {
+			const result =
+				await opts.paymentService.actionGetCheckoutCaptureContext();
+			return reply.status(200).send(result);
 		},
 	);
 
@@ -302,6 +253,7 @@ export async function cybersourcePaymentRoutes(
 		async (request, reply) => {
 			const payment = await opts.paymentService.createCommercetoolsPayment(
 				request.body.transientToken,
+				request.body.paymentReference,
 			);
 
 			return reply.status(200).send({ payment });
@@ -327,18 +279,15 @@ export async function cybersourcePaymentRoutes(
 		async (request, reply) => {
 			appLogger.info(
 				{
-					transientToken: "***",
-					captureContentToken: "***",
-					hasBillTo: !!request.body.billTo,
-					hasShipTo: !!request.body.shipTo,
+					route: "/authorize",
+					paymentReference: request.body.paymentReference,
 				},
 				"Processing payment request",
 			);
 
 			const payment = await opts.paymentService.createCommercetoolsPayment(
 				request.body.captureContentToken,
-				request.body.billTo,
-				request.body.shipTo,
+				request.body.paymentReference,
 			);
 
 			return reply.status(200).send({ payment });

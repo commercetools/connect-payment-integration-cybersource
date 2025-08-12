@@ -1,3 +1,5 @@
+import {Payment} from "@commercetools/platform-sdk";
+
 export interface CybersourcePaymentSDKOptions {
 	environment: string;
 	authToken?: string;
@@ -8,50 +10,13 @@ export interface CybersourcePaymentSDKOptions {
 export interface CybersourcePayment {
 	transientToken: string;
 	captureContentToken: string;
-	billTo?: {
-		firstName?: string;
-		lastName?: string;
-		address1?: string;
-		address2?: string;
-		address3?: string;
-		locality?: string; // city
-		administrativeArea?: string; // state/province
-		postalCode?: string;
-		country?: string;
-		phoneNumber?: string;
-		email?: string;
-	};
-	shipTo?: {
-		firstName?: string;
-		lastName?: string;
-		address1?: string;
-		address2?: string;
-		address3?: string;
-		locality?: string; // city
-		administrativeArea?: string; // state/province
-		postalCode?: string;
-		country?: string;
-		phoneNumber?: string;
-	};
+	paymentReference?: string;
 }
 
 export interface InitialCaptureContextRequest {
 	totalAmount: string;
 	currency: string;
 	country: string;
-	billTo?: {
-		firstName?: string;
-		lastName?: string;
-		address1?: string;
-		address2?: string;
-		address3?: string;
-		locality?: string; // city
-		administrativeArea?: string; // state/province
-		postalCode?: string;
-		country?: string;
-		phoneNumber?: string;
-		email?: string;
-	};
 }
 
 export class CybersourcePaymentSDK {
@@ -282,10 +247,11 @@ export class CybersourcePaymentSDK {
 	 * Get capture context from Cybersource
 	 * @param request
 	 */
-	async getCaptureContext(request: InitialCaptureContextRequest): Promise<{
+	async getCaptureContext(): Promise<{
 		clientLibrary: string;
 		clientLibraryIntegrity: string;
 		captureContext: string;
+		paymentReference?: string;
 	}> {
 		if (!this.processorUrl || !this.sessionId) {
 			throw new Error(
@@ -297,45 +263,77 @@ export class CybersourcePaymentSDK {
 			const headers = this.getHeaders(this.sessionId);
 			headers["Content-Type"] = "application/json";
 
-			const captureContextRequest = {
-				totalAmount: request.totalAmount,
-				currency: request.currency,
-				country: request.country,
-			};
-
 			const response = await fetch(`${this.processorUrl}/capture_context`, {
 				method: "POST",
 				headers,
-				body: JSON.stringify(captureContextRequest),
+				body: JSON.stringify({}),
 			});
 
 			if (!response.ok) {
-				throw new Error(
-					`Failed to get capture context: ${response.statusText}`,
-				);
+				const errorText = await response.text().catch(() => response.statusText);
+				const errorMessage = `Failed to get capture context: ${response.status} ${errorText}`;
+				
+				if (response.status === 401 || response.status === 403) {
+					throw new Error("Session expired or unauthorized. Please refresh the page.");
+				} else if (response.status >= 500) {
+					throw new Error("Payment service temporarily unavailable. Please try again later.");
+				} else {
+					throw new Error(errorMessage);
+				}
 			}
 
 			const responseData = await response.json();
 
-			const captureContext = responseData.captureContext;
+			if (!responseData?.captureContext) {
+				throw new Error("Invalid capture context response: missing capture context data");
+			}
 
-			const [, payloadBase64] = captureContext.split(".");
-			const payload = JSON.parse(atob(payloadBase64));
+			const captureContext = responseData.captureContext;
+			const paymentReference = responseData.paymentReference;
+
+			// Validate JWT structure
+			const jwtParts = captureContext.split(".");
+			if (jwtParts.length !== 3) {
+				throw new Error("Invalid capture context format");
+			}
+
+			const payloadBase64 = jwtParts[1];
+			let payload;
+			try {
+				payload = JSON.parse(atob(payloadBase64));
+			} catch (e) {
+				throw new Error("Failed to parse capture context data");
+			}
+
+			if (!payload?.ctx?.[0]?.data) {
+				throw new Error("Invalid capture context structure");
+			}
 
 			const ctx = payload.ctx[0].data;
 
+			if (!ctx.clientLibrary) {
+				throw new Error("Missing client library URL in capture context");
+			}
+
 			return {
 				clientLibrary: ctx.clientLibrary,
-				clientLibraryIntegrity: ctx.clientLibraryIntegrity,
+				clientLibraryIntegrity: ctx.clientLibraryIntegrity || "",
 				captureContext,
+				paymentReference,
 			};
 		} catch (error) {
+			// Enhance error with more context
+			if (error instanceof TypeError && error.message.includes("fetch")) {
+				console.error("Network error getting capture context:", error);
+				throw new Error("Network error: Unable to connect to payment service. Please check your internet connection.");
+			}
+			
 			console.error("Error getting capture context:", error);
 			throw error;
 		}
 	}
 
-	async actionProcessPayment(paymentDetails: CybersourcePayment) {
+	async actionProcessPayment(paymentDetails: CybersourcePayment): Promise<{payment: Payment & {pspReference?: string}}> {
 		if (!this.processorUrl || !this.sessionId) {
 			throw new Error(
 				"SDK not initialized. Call init() first with processorUrl and sessionId.",
@@ -343,29 +341,14 @@ export class CybersourcePaymentSDK {
 		}
 
 		try {
-			const { transientToken, captureContentToken, billTo, shipTo } =
-				paymentDetails;
+			const { transientToken, captureContentToken, paymentReference } = paymentDetails;
 			const headers = this.getHeaders(this.sessionId);
 
-			const requestBody: {
-				transientToken: string;
-				captureContentToken: string;
-				billTo?: typeof billTo;
-				shipTo?: typeof shipTo;
-			} = {
+			const requestBody = {
 				transientToken,
 				captureContentToken,
+				paymentReference,
 			};
-
-			// Add billing information if provided
-			if (billTo) {
-				requestBody.billTo = billTo;
-			}
-
-			// Add shipping information if provided
-			if (shipTo) {
-				requestBody.shipTo = shipTo;
-			}
 
 			const response = await fetch(`${this.processorUrl}/authorize`, {
 				method: "POST",

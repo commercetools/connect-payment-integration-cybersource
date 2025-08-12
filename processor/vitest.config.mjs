@@ -1,12 +1,12 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    deps: {
-      registerNodeLoader: true,
-    },
+    
     globals: true,
-
+    deps: {
+        inline: ['lib1'],
+      },
     environment: "node",
     setupFiles: ["./test/vitest.setup.ts"],
     include: ["src/**/*.{test,spec}.{js,ts}", "test/**/*.{test,spec}.{js,ts}"],

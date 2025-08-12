@@ -82,6 +82,6 @@ describe("Operation Routes Integration Tests", () => {
     expect(response.statusCode).toBe(400);
     const responseJson = await response.json();
     expect(responseJson).toHaveProperty("error");
-    expect(responseJson.error).toBe("Bad Request");
+    expect(responseJson.error).toBe("RequiredField");
   });
 });

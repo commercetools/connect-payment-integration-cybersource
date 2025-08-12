@@ -3,8 +3,10 @@ import {
 	type Cart,
 	type CommercetoolsCartService,
 	type CommercetoolsPaymentService,
+	CurrencyConverters,
+	ErrorInvalidOperation,
+	ErrorRequiredField,
 	healthCheckCommercetoolsPermissions,
-	type Payment,
 	statusHandler,
 	type TransactionState,
 	type TransactionType,
@@ -12,15 +14,16 @@ import {
 import type { PaymentAmount } from "@commercetools/connect-payments-sdk/dist/commercetools/types/payment.type";
 import packageJSON from "../../package.json";
 import { getConfig } from "../config/config";
-import { CybersourceClient } from "../config/cybersource.client";
+import {
+	CybersourceClient,
+	wrapCybersourceError,
+} from "../config/cybersource.client";
 import type {
-	CaptureContextAmountDetailsSchemaType,
 	CybersourceCaptureContext,
 	CybersourcePaymentResponse,
 	CybersourcePaymentStatus,
 	CybersourceTransactionDTO,
 	PaymentResponseDTO,
-	ProcessPaymentRequestDTO,
 } from "../dtos/cybersource/cybersource-payment.dto";
 import type { SupportedPaymentComponentsSchemaDTO } from "../dtos/operations/payment-componets.dto";
 import {
@@ -28,15 +31,18 @@ import {
 	PaymentModificationStatus,
 } from "../dtos/operations/payment-intents.dto";
 import type {
+	AuthorizedPayment,
 	TransactionDraftDTO,
 	TransactionResponseDTO,
 } from "../dtos/operations/transaction.dto";
+import { CybersourceSessionError } from "../errors/cybersource-api.error";
 import {
 	getCartIdFromContext,
 	getPaymentInterfaceFromContext,
 } from "../libs/fastify/context/context";
 import { appLogger, paymentSDK } from "../payment-sdk";
 import AbstractPaymentService from "./abstract-payment.service";
+import { CreatePaymentConverter } from "./converters/create-payment.converter";
 import type {
 	CancelPaymentRequest,
 	CapturePaymentRequest,
@@ -52,8 +58,13 @@ export type CybersourcePaymentServiceOptions = {
 	ctPaymentService: CommercetoolsPaymentService;
 	cybersourceClient?: CybersourceClient;
 };
+
+const CYBERSOURCE_FLEX_MICROFORM_CLIENT_VERSION = "v2";
+const CYBERSOURCE_UNIFIED_CHECKOUT_CLIENT_VERSION = "0.26";
+
 export default class CybersourcePaymentService extends AbstractPaymentService {
 	private readonly cybersourceClient: CybersourceClient;
+	private readonly createPaymentConverter: CreatePaymentConverter;
 
 	constructor(opts: CybersourcePaymentServiceOptions) {
 		super(opts.ctCartService, opts.ctPaymentService);
@@ -65,6 +76,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				cybersourceKeyId: getConfig().cybersourceKeyId,
 				environment: getConfig().cyberSourceEnvironment || "test",
 			});
+		this.createPaymentConverter = new CreatePaymentConverter();
 	}
 
 	public async config(): Promise<ConfigResponse> {
@@ -75,37 +87,58 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		};
 	}
 
-	async actionGetUnifiedCheckoutCaptureContext(
-		request: CaptureContextAmountDetailsSchemaType,
-	): Promise<string> {
+	async actionGetUnifiedCheckoutCaptureContext(): Promise<{
+		captureContext: string;
+		paymentReference: string;
+	}> {
 		try {
-			const targetOrigin = getConfig().cybersourceTargetOrigin as string;
-			const captureContextRequest: CybersourceCaptureContext = {
-				clientVersion: "0.26",
-				targetOrigins: [`https://${targetOrigin}`],
-				allowedCardNetworks: this.getAllowedCardNetworks(),
-				allowedPaymentTypes: this.getAllowedPaymentTypes(),
-				country: request.country || "US",
-				locale: "en_US",
-				captureMandate: {
-					billingType: "FULL",
-					requestEmail: true,
-					requestPhone: true,
-					requestShipping: true,
-					showAcceptedNetworkIcons: true,
+			const cartId = getCartIdFromContext();
+			if (!cartId) {
+				throw new CybersourceSessionError(
+					"Cart ID not found in session context",
+				);
+			}
+
+			const ctCart = await this.ctCartService.getCart({ id: cartId });
+
+			this.createPaymentConverter.validateBillingInformation(ctCart);
+
+			// Get the planned payment amount
+			const amountPlanned = await this.ctCartService.getPaymentAmount({
+				cart: ctCart,
+			});
+
+			// Create a commercetools payment without transactions
+			const ctPayment = await this.ctPaymentService.createPayment({
+				amountPlanned,
+				paymentMethodInfo: {
+					paymentInterface: getPaymentInterfaceFromContext() || "cybersource",
 				},
-				completeMandate: {
-					type: "AUTH",
-					decisionManager: true,
-				},
-				orderInformation: {
-					amountDetails: {
-						totalAmount: request.totalAmount,
-						currency: request.currency,
+				...(ctCart.customerId && {
+					customer: {
+						typeId: "customer",
+						id: ctCart.customerId,
 					},
-					...(request.billTo && { billTo: request.billTo }),
+				}),
+				...(!ctCart.customerId &&
+					ctCart.anonymousId && {
+						anonymousId: ctCart.anonymousId,
+					}),
+			});
+
+			// Link payment to cart
+			await this.ctCartService.addPayment({
+				resource: {
+					id: ctCart.id,
+					version: ctCart.version,
 				},
-			};
+				paymentId: ctPayment.id,
+			});
+
+			const captureContextRequest = await this.createCaptureContextData(
+				ctCart,
+				CYBERSOURCE_UNIFIED_CHECKOUT_CLIENT_VERSION,
+			);
 
 			const response = await this.cybersourceClient.post<string>(
 				"/up/v1/capture-contexts",
@@ -117,54 +150,128 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 					statusCode: response.statusCode,
 					headers: response.headers,
 					data: response.data,
+					paymentId: ctPayment.id,
 				},
-				"Capture Context Response",
+				"Capture Context Response with Payment",
 			);
 
-			return response.data;
+			return {
+				captureContext: response.data,
+				paymentReference: ctPayment.id,
+			};
 		} catch (error) {
-			appLogger.error(
-				{
-					message: error instanceof Error ? error.message : "Unknown error",
-					error,
-				},
-				"Capture Context Error",
-			);
-			throw error;
+			throw wrapCybersourceError(error);
 		}
 	}
 
-	async actionGetCheckoutCaptureContext(
-		request: CaptureContextAmountDetailsSchemaType,
-	): Promise<string> {
+	private async createCaptureContextData(
+		ctCart: Cart,
+		clientVersion: string,
+		paymentMethods?: string[],
+	): Promise<CybersourceCaptureContext> {
+		const { currencyCode, centAmount, fractionDigits } =
+			await this.ctCartService.getPlannedPaymentAmount({ cart: ctCart });
+
+		const totalAmount = CurrencyConverters.convert(centAmount, fractionDigits);
+
+		const currency = currencyCode;
+
+		const country = this.createPaymentConverter.getCountryCode(ctCart);
+
+		const billTo = this.createPaymentConverter.convertBillingAddress(ctCart);
+
+		const targetOrigin = getConfig().cybersourceTargetOrigin as string;
+		return {
+			clientVersion: clientVersion,
+			targetOrigins: [`https://${targetOrigin}`],
+			allowedCardNetworks: this.getAllowedCardNetworks(),
+			allowedPaymentTypes: paymentMethods
+				? paymentMethods
+				: this.getAllowedPaymentTypes(),
+			country: country,
+			locale: ctCart.locale || "en",
+			captureMandate: {
+				billingType: "FULL",
+				requestEmail: true,
+				requestPhone: true,
+				requestShipping: true,
+				showAcceptedNetworkIcons: true,
+			},
+			completeMandate: {
+				type: "AUTH",
+				decisionManager: true,
+			},
+			orderInformation: {
+				amountDetails: {
+					totalAmount: totalAmount,
+					currency: currency,
+				},
+				billTo,
+			},
+		};
+	}
+
+	async actionGetCheckoutCaptureContext(): Promise<{
+		captureContext: string;
+		paymentReference: string;
+	}> {
 		try {
-			const targetOrigin = getConfig().cybersourceTargetOrigin as string;
-			const captureContextRequest: CybersourceCaptureContext = {
-				clientVersion: "v2",
-				targetOrigins: [`https://${targetOrigin}`],
-				allowedCardNetworks: this.getAllowedCardNetworks(),
-				allowedPaymentTypes: ["CARD"],
-				country: request.country || "US",
-				locale: "en_US",
-				captureMandate: {
-					billingType: "FULL",
-					requestEmail: true,
-					requestPhone: true,
-					requestShipping: true,
-					showAcceptedNetworkIcons: true,
+			const cartId = getCartIdFromContext();
+			if (!cartId) {
+				throw new CybersourceSessionError(
+					"Cart ID not found in session context",
+				);
+			}
+
+			const ctCart = await this.ctCartService.getCart({ id: cartId });
+
+			this.createPaymentConverter.validateBillingInformation(ctCart);
+
+			// Get the planned payment amount
+			const amountPlanned = await this.ctCartService.getPaymentAmount({
+				cart: ctCart,
+			});
+
+			// Create a commercetools payment without transactions
+			const ctPayment = await this.ctPaymentService.createPayment({
+				amountPlanned,
+				paymentMethodInfo: {
+					paymentInterface: getPaymentInterfaceFromContext() || "cybersource",
 				},
-				completeMandate: {
-					type: "AUTH",
-					decisionManager: true,
-				},
-				orderInformation: {
-					amountDetails: {
-						totalAmount: request.totalAmount,
-						currency: request.currency,
+				...(ctCart.customerId && {
+					customer: {
+						typeId: "customer",
+						id: ctCart.customerId,
 					},
-					...(request.billTo && { billTo: request.billTo }),
+				}),
+				...(!ctCart.customerId &&
+					ctCart.anonymousId && {
+						anonymousId: ctCart.anonymousId,
+					}),
+			});
+
+			// Link payment to cart
+			await this.ctCartService.addPayment({
+				resource: {
+					id: ctCart.id,
+					version: ctCart.version,
 				},
-			};
+				paymentId: ctPayment.id,
+			});
+
+			const captureContextRequest = await this.createCaptureContextData(
+				ctCart,
+				CYBERSOURCE_FLEX_MICROFORM_CLIENT_VERSION,
+				["CARD"],
+			);
+
+			appLogger.info(
+				{
+					captureContextRequest,
+					paymentId: ctPayment.id,
+				},
+				"Capture Context Request with Payment",
+			);
 
 			const response = await this.cybersourceClient.post<string>(
 				"/microform/v2/sessions",
@@ -174,20 +281,17 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			appLogger.info(
 				{
 					statusCode: response.statusCode,
+					paymentId: ctPayment.id,
 				},
-				"Capture Context Response",
+				"Capture Context Response with Payment",
 			);
 
-			return response.data;
+			return {
+				captureContext: response.data,
+				paymentReference: ctPayment.id,
+			};
 		} catch (error) {
-			appLogger.error(
-				{
-					message: error instanceof Error ? error.message : "Unknown error",
-					error,
-				},
-				"Capture Context Error",
-			);
-			throw error;
+			throw wrapCybersourceError(error);
 		}
 	}
 
@@ -388,41 +492,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				pspReference: response.data.id,
 			};
 		} catch (error: unknown) {
-			appLogger.error(
-				{
-					error: error instanceof Error ? error.message : "Unknown error",
-				},
-				"Failed to capture payment",
-			);
-
-			if (
-				error &&
-				typeof error === "object" &&
-				"name" in error &&
-				error.name === "CybersourceError"
-			) {
-				const cybersourceError = error as {
-					name: string;
-					details?: {
-						reason?: string;
-						message?: string;
-						status?: string;
-					};
-				};
-				if (
-					cybersourceError.details?.reason === "TRANSACTION_ALREADY_SETTLED"
-				) {
-					const customError = new Error(
-						cybersourceError.details.message ||
-							"The transaction has already been settled.",
-					);
-					customError.name = "TransactionAlreadySettled";
-					throw customError;
-				}
-				throw error;
-			}
-
-			throw new Error("Unable to capture payment with Cybersource");
+			throw wrapCybersourceError(error);
 		}
 	}
 
@@ -435,6 +505,12 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			const interactionId = payment.transactions.find(
 				(transaction) => transaction.type === "Authorization",
 			)?.interactionId;
+
+			if (!interactionId) {
+				throw new ErrorInvalidOperation(
+					"Cannot cancel payment: No authorization transaction found",
+				);
+			}
 
 			const voidRequest = {
 				clientReferenceInformation: {
@@ -491,44 +567,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				pspReference: response.data.id,
 			};
 		} catch (error: unknown) {
-			appLogger.error(
-				{
-					error: error instanceof Error ? error.message : "Unknown error",
-				},
-				"Failed to cancel payment",
-			);
-
-			// Handle specific Cybersource errors
-			if (
-				error &&
-				typeof error === "object" &&
-				"name" in error &&
-				error.name === "CybersourceError"
-			) {
-				const cybersourceError = error as {
-					name: string;
-					details?: {
-						reason?: string;
-						message?: string;
-						status?: string;
-					};
-				};
-				if (
-					cybersourceError.details?.reason ===
-					"TRANSACTION_ALREADY_REVERSED_OR_SETTLED"
-				) {
-					const customError = new Error(
-						cybersourceError.details.message ||
-							"The transaction has already been settled or reversed.",
-					);
-					customError.name = "TransactionAlreadyReversedOrSettled";
-					throw customError;
-				}
-				// Re-throw other Cybersource errors with their original details
-				throw error;
-			}
-
-			throw new Error("Unable to cancel payment with Cybersource");
+			throw wrapCybersourceError(error);
 		}
 	}
 
@@ -543,7 +582,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			);
 
 			if (!chargeTransaction?.interactionId) {
-				throw new Error("No charge transaction found to refund");
+				throw new ErrorInvalidOperation(
+					"No charge transaction found to refund",
+				);
 			}
 
 			const refundRequest = {
@@ -603,51 +644,17 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				pspReference: response.data.id,
 			};
 		} catch (error: unknown) {
-			appLogger.error(
-				{
-					error: error instanceof Error ? error.message : "Unknown error",
-				},
-				"Failed to refund payment",
-			);
-
-			if (
-				error &&
-				typeof error === "object" &&
-				"name" in error &&
-				error.name === "CybersourceError"
-			) {
-				const cybersourceError = error as {
-					name: string;
-					details?: {
-						reason?: string;
-						message?: string;
-						status?: string;
-					};
-				};
-				if (
-					cybersourceError.details?.reason === "TRANSACTION_ALREADY_REFUNDED" ||
-					cybersourceError.details?.reason ===
-						"TRANSACTION_ALREADY_REVERSED_OR_SETTLED"
-				) {
-					const customError = new Error(
-						cybersourceError.details.message ||
-							"The transaction has already been refunded or settled.",
-					);
-					customError.name = "TransactionAlreadyRefunded";
-					throw customError;
-				}
-				throw error;
-			}
-
-			throw new Error("Unable to refund payment with Cybersource");
+			throw wrapCybersourceError(error);
 		}
 	}
 
 	verifyCybersourceToken(transientToken: string): CybersourceTransactionDTO {
 		if (!transientToken) {
-			const error = new Error("Transient token is required");
-			error.name = "ErrorInvalidTransientToken";
-			throw error;
+			throw new ErrorRequiredField("transientToken", {
+				fields: {
+					message: "Transient token is required",
+				},
+			});
 		}
 
 		const [, payloadBase64] = transientToken.split(".");
@@ -658,37 +665,11 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		transientTokenJwt: string,
 		ctCart: Cart,
 		amountPlanned: PaymentAmount,
-		billToOverride?: ProcessPaymentRequestDTO["billTo"],
-		shipToOverride?: ProcessPaymentRequestDTO["shipTo"],
 	): Promise<CybersourceTransactionDTO> {
-		appLogger.info({ ctCart }, "Authorizing Cybersource payment");
-
-		appLogger.info(
-			{ billToOverride, shipToOverride },
-			"Using provided billing and shipping information",
-		);
-
-		const billTo = billToOverride || {
-			firstName: ctCart.billingAddress?.firstName,
-			lastName: ctCart.billingAddress?.lastName,
-			address1: ctCart.billingAddress?.streetName,
-			locality: ctCart.billingAddress?.city,
-			administrativeArea: ctCart.billingAddress?.state,
-			postalCode: ctCart.billingAddress?.postalCode,
-			country: ctCart.billingAddress?.country,
-			email: ctCart.billingAddress?.email,
-			phoneNumber: ctCart.billingAddress?.phone,
-		};
-
-		const shipTo = shipToOverride || {
-			firstName: ctCart.shippingAddress?.firstName,
-			lastName: ctCart.shippingAddress?.lastName,
-			address1: ctCart.shippingAddress?.streetName,
-			locality: ctCart.shippingAddress?.city,
-			administrativeArea: ctCart.shippingAddress?.state,
-			postalCode: ctCart.shippingAddress?.postalCode,
-			country: ctCart.shippingAddress?.country,
-		};
+		this.createPaymentConverter.validateBillingInformation(ctCart);
+		this.createPaymentConverter.validateShippingAddress(ctCart);
+		const billTo = this.createPaymentConverter.convertBillingAddress(ctCart);
+		const shipTo = this.createPaymentConverter.convertShippingAddress(ctCart);
 
 		const body = {
 			clientReferenceInformation: {
@@ -696,7 +677,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 			},
 			orderInformation: {
 				amountDetails: {
-					totalAmount: (amountPlanned.centAmount / 100).toFixed(2),
+					totalAmount: (amountPlanned.centAmount / 100).toFixed(
+						amountPlanned.fractionDigits,
+					),
 					currency: amountPlanned.currencyCode,
 				},
 				billTo,
@@ -718,17 +701,16 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 	async createCommercetoolsPayment(
 		transientToken: string,
-		billTo?: ProcessPaymentRequestDTO["billTo"],
-		shipTo?: ProcessPaymentRequestDTO["shipTo"],
-	): Promise<Payment> {
+		paymentReference?: string,
+	): Promise<AuthorizedPayment> {
 		try {
 			this.verifyCybersourceToken(transientToken);
 			const cartId = getCartIdFromContext();
 
 			if (!cartId) {
-				const error = new Error("Session not active or missing cart ID");
-				error.name = "ErrorSessionNotActive";
-				throw error;
+				throw new CybersourceSessionError(
+					"Session not active or missing cart ID",
+				);
 			}
 
 			const ctCart = await this.ctCartService.getCart({
@@ -739,12 +721,62 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				cart: ctCart,
 			});
 
+			this.createPaymentConverter.validateBillingInformation(ctCart);
+
+			// If paymentReference is provided, update existing payment
+			if (paymentReference) {
+				// Get the existing payment
+				const existingPayment = await this.ctPaymentService.getPayment({
+					id: paymentReference,
+				});
+
+				if (!existingPayment) {
+					throw new ErrorInvalidOperation(
+						`Payment with reference ${paymentReference} not found`,
+					);
+				}
+
+				// Validate that the payment amount matches
+				if (
+					existingPayment.amountPlanned.centAmount !== amountPlanned.centAmount ||
+					existingPayment.amountPlanned.currencyCode !== amountPlanned.currencyCode
+				) {
+					throw new ErrorInvalidOperation(
+						`Payment amount mismatch. Expected ${amountPlanned.centAmount} ${amountPlanned.currencyCode}, got ${existingPayment.amountPlanned.centAmount} ${existingPayment.amountPlanned.currencyCode}`,
+					);
+				}
+
+				// Authorize the payment with CyberSource
+				const authorization = await this.authorizeCybersourcePayment(
+					transientToken,
+					ctCart,
+					amountPlanned,
+				);
+
+				const state = this.convertCybersourceStatusToTransactionState(
+					authorization.status,
+				);
+
+				// Update the existing payment with the authorization transaction
+				const updatedPayment = await this.ctPaymentService.updatePayment({
+					id: paymentReference,
+					pspReference: authorization.id,
+					transaction: {
+						type: "Authorization",
+						amount: amountPlanned,
+						state: state,
+						interactionId: authorization.id,
+					},
+				});
+
+				return { ...updatedPayment, pspReference: authorization.id };
+			}
+
+			// Fallback: Create new payment (for backward compatibility)
 			const authorization = await this.authorizeCybersourcePayment(
 				transientToken,
 				ctCart,
 				amountPlanned,
-				billTo,
-				shipTo,
 			);
 
 			const state = this.convertCybersourceStatusToTransactionState(
@@ -784,16 +816,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				paymentId: ctPayment.id,
 			});
 
-			return ctPayment;
+			return { ...ctPayment, pspReference: authorization.id };
 		} catch (error) {
-			appLogger.error(
-				{
-					error: error instanceof Error ? error.message : "Unknown error",
-				},
-				"Failed to create commercetools payment",
-			);
-			// Preserve the original error message instead of throwing a generic one
-			throw error;
+			throw wrapCybersourceError(error);
 		}
 	}
 
@@ -874,47 +899,6 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		};
 	}
 
-	/**
-	 * Confirm payment
-	 *
-	 * @remarks
-	 * Implementation to handle payment confirmation after returning from Cybersource
-	 *
-	 * @param data - The payment confirmation data
-	 * @returns Promise with the redirect URL
-	 */
-	public async confirmPayment(data: { paymentReference: string }): Promise<{
-		redirectUrl: string;
-	}> {
-		try {
-			// Get the payment from Commercetools
-			const payment = await this.ctPaymentService.getPayment({
-				id: data.paymentReference,
-			});
-
-			// Extract the return URL from the payment custom fields or use a default
-			// In a real implementation, you might want to check transaction state and store the returnUrl
-			// in a custom field when creating the payment
-			const returnUrl = payment.custom?.fields?.returnUrl || "/";
-
-			return { redirectUrl: returnUrl };
-		} catch (error: unknown) {
-			appLogger.error(
-				{
-					error: error instanceof Error ? error.message : "Unknown error",
-				},
-				"Failed to confirm payment",
-			);
-			throw new Error("Unable to confirm payment with Cybersource");
-		}
-	}
-
-	async getCart(cartId: string): Promise<Cart> {
-		return await this.ctCartService.getCart({
-			id: cartId,
-		});
-	}
-
 	public async modifyPayment(
 		opts: ModifyPayment,
 	): Promise<PaymentIntentResponseSchemaDTO> {
@@ -940,7 +924,9 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 		);
 
 		if (!payment) {
-			throw new Error(`Payment with ID ${opts.paymentId} not found`);
+			throw new ErrorInvalidOperation(
+				`Payment with ID ${opts.paymentId} not found`,
+			);
 		}
 
 		let response: PaymentProviderModificationResponse;
@@ -950,6 +936,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 				response = await this.cancelPayment({
 					payment,
 					merchantReference: action.merchantReference || payment.interfaceId,
+					reason: "Payment cancelled",
 				});
 				break;
 			case "capturePayment":
@@ -1079,8 +1066,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 	private getAllowedCardNetworks(): string[] {
 		const config = getConfig();
-		const allowedNetworksEnv =
-			config.allowedCardNetworks || "VISA,MASTERCARD,AMEX";
+		const allowedNetworksEnv = config.allowedCardNetworks;
 		return allowedNetworksEnv
 			.split(",")
 			.map((network: string) => network.trim());
@@ -1088,8 +1074,7 @@ export default class CybersourcePaymentService extends AbstractPaymentService {
 
 	private getAllowedPaymentTypes(): string[] {
 		const config = getConfig();
-		const allowedPaymentTypesEnv =
-			config.allowedPaymentTypes || "PANENTRY,CLICKTOPAY,GOOGLEPAY,APPLEPAY";
+		const allowedPaymentTypesEnv = config.allowedPaymentTypes;
 		return allowedPaymentTypesEnv.split(",").map((type: string) => type.trim());
 	}
 }
