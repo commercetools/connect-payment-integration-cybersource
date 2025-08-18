@@ -77,14 +77,48 @@ export function getShimmerTemplate(): string {
 
 export function getErrorTemplate(message: string): string {
 	return `
-		<div class="bg-red-50 border border-red-200 rounded-lg p-4">
-			<div class="flex items-start">
-				<svg class="flex-shrink-0 w-5 h-5 text-red-600 mt-0.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+		<style>
+			.error-container {
+				background-color: #fef2f2;
+				border: 1px solid #fecaca;
+				border-radius: 0.5rem;
+				padding: 1rem;
+			}
+			.error-content {
+				display: flex;
+				align-items: flex-start;
+			}
+			.error-icon {
+				flex-shrink: 0;
+				width: 1.25rem;
+				height: 1.25rem;
+				color: #dc2626;
+				margin-top: 0.125rem;
+			}
+			.error-text {
+				margin-left: 0.75rem;
+			}
+			.error-title {
+				font-size: 0.875rem;
+				font-weight: 500;
+				color: #991b1b;
+				margin: 0;
+			}
+			.error-message {
+				margin-top: 0.25rem;
+				font-size: 0.875rem;
+				color: #b91c1c;
+				margin-bottom: 0;
+			}
+		</style>
+		<div class="error-container">
+			<div class="error-content">
+				<svg class="error-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
 					<path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
 				</svg>
-				<div class="ml-3">
-					<h3 class="text-sm font-medium text-red-800">Payment Method Error</h3>
-					<p class="mt-1 text-sm text-red-700">${message}</p>
+				<div class="error-text">
+					<h3 class="error-title">Payment Method Error</h3>
+					<p class="error-message">${message}</p>
 				</div>
 			</div>
 		</div>
