@@ -275,7 +275,7 @@ export class Card extends DefaultCybersourceComponent {
 			if (expMonthField) {
 				expMonthField.addEventListener("change", () => {
 					if (expMonthField.value) {
-						expMonthField.classList.remove("error", "border-red-500");
+						expMonthField.classList.remove("error");
 					}
 				});
 			}
@@ -283,7 +283,7 @@ export class Card extends DefaultCybersourceComponent {
 			if (expYearField) {
 				expYearField.addEventListener("change", () => {
 					if (expYearField.value) {
-						expYearField.classList.remove("error", "border-red-500");
+						expYearField.classList.remove("error");
 					}
 				});
 			}
@@ -292,7 +292,7 @@ export class Card extends DefaultCybersourceComponent {
 			if (cardholderNameField) {
 				cardholderNameField.addEventListener("input", () => {
 					if (cardholderNameField.value) {
-						cardholderNameField.classList.remove("error", "border-red-500");
+						cardholderNameField.classList.remove("error");
 					}
 				});
 			}
@@ -437,21 +437,21 @@ export class Card extends DefaultCybersourceComponent {
 		fields.forEach((fieldId) => {
 			const field = document.querySelector(`#${fieldId}`) as HTMLInputElement | HTMLSelectElement;
 			if (field && !field.value) {
-				field.classList.add("error", "border-red-500");
+				field.classList.add("error");
 			}
 		});
 
 		if (!this.flexFieldsValid.number) {
 			const numberContainer = document.querySelector("#number-container");
 			if (numberContainer) {
-				numberContainer.classList.add("border-red-500");
+				numberContainer.classList.add("error");
 			}
 		}
 
 		if (!this.flexFieldsValid.securityCode) {
 			const securityCodeContainer = document.querySelector("#securityCode-container");
 			if (securityCodeContainer) {
-				securityCodeContainer.classList.add("border-red-500");
+				securityCodeContainer.classList.add("error");
 			}
 		}
 	}
