@@ -1,7 +1,6 @@
 import { resolve } from "path";
 import { defineConfig, loadEnv } from "vite";
 import cssInjectedByJsPlugin from "vite-plugin-css-injected-by-js";
-import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), "");
@@ -33,7 +32,6 @@ export default defineConfig(({ mode }) => {
 					}
 				},
 			}),
-			tailwindcss(),
 		],
 		server: {
 			allowedHosts: [env.VITE_ALLOWED_HOST],

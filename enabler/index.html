@@ -25,104 +25,96 @@
         }
     </script>
     <style>
-        .step-container {
+        .cart-step-container,
+        .payment-step-container {
             display: none;
         }
 
-        .step-container.active {
+        .cart-step-container.active,
+        .payment-step-container.active {
             display: block;
         }
     </style>
 </head>
 
-<body class="bg-gray-50 min-h-screen">
+<body class="page-body">
     <main role="main">
-        <section class="bg-gradient-to-r from-indigo-600 to-indigo-700 shadow-lg">
-            <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-                <div class="text-center">
-                    <h1 class="text-4xl font-bold text-white">Cybersource Payment Integration</h1>
+        <section class="hero-header">
+            <div class="header-content-container">
+                <div class="header-title-wrapper">
+                    <h1 class="main-title">Cybersource Payment Integration</h1>
                 </div>
             </div>
         </section>
 
-        <div class="text-red-600 mb-4 mt-4 text-center font-medium" id="errors-output" role="alert"></div>
-        <div class="text-green-600 mb-4 mt-4 text-center font-medium" id="success-output" role="alert"></div>
+        <div id="errors-output" class="error-message" role="alert"></div>
+        <div id="success-output" class="success-message" role="alert"></div>
 
-        <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-col md:flex-row gap-6">
-                <div class="md:w-3/5">
-                    <h2 class="text-2xl font-bold text-gray-900 mb-4">Available Products</h2>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6" id="products-grid">
+        <div class="main-content-container">
+            <div class="two-column-layout">
+                <div class="products-section">
+                    <h2 class="section-heading">Available Products</h2>
+                    <div class="products-grid" id="products-grid">
                     </div>
                 </div>
 
-                <div class="md:w-2/5">
-                    <div class="step-container active" id="step-cart">
-                        <div>
-                            <h2 class="text-2xl font-bold text-gray-900 mb-4">Your Shopping Cart</h2>
-                            <div class="bg-white shadow-xl rounded-lg overflow-hidden">
-                                <div class="px-6 py-4">
-                                    <dl class="grid grid-cols-2 gap-4">
-                                        <div class="space-y-1">
-                                            <dt class="text-sm font-medium text-gray-500">Cart ID</dt>
-                                            <dd class="text-md font-semibold text-gray-900 break-all" id="cartId"></dd>
+                <div class="sidebar-section">
+                    <div class="cart-step-container active" id="step-cart">
+                        <div class="cart-wrapper">
+                            <h2 class="section-heading">Your Shopping Cart</h2>
+                            <div class="cart-card">
+                                <div class="cart-content">
+                                    <dl class="cart-summary-grid">
+                                        <div class="cart-detail-item">
+                                            <dt class="cart-detail-label">Cart ID</dt>
+                                            <dd class="cart-detail-value cart-id-text" id="cartId"></dd>
                                         </div>
-                                        <div class="space-y-1">
-                                            <dt class="text-sm font-medium text-gray-500">Currency</dt>
-                                            <dd class="text-md font-semibold text-gray-900" id="cartCurrency"></dd>
+                                        <div class="cart-detail-item">
+                                            <dt class="cart-detail-label">Currency</dt>
+                                            <dd class="cart-detail-value" id="cartCurrency"></dd>
                                         </div>
-                                        <div class="space-y-1">
-                                            <dt class="text-sm font-medium text-gray-500">Country</dt>
-                                            <dd class="text-md font-semibold text-gray-900" id="cartCountry"></dd>
+                                        <div class="cart-detail-item">
+                                            <dt class="cart-detail-label">Country</dt>
+                                            <dd class="cart-detail-value" id="cartCountry"></dd>
                                         </div>
-                                        <div class="space-y-1">
-                                            <dt class="text-sm font-medium text-gray-500">Amount</dt>
-                                            <dd class="text-md font-semibold text-gray-900" id="cartAmount"></dd>
+                                        <div class="cart-detail-item">
+                                            <dt class="cart-detail-label">Amount</dt>
+                                            <dd class="cart-detail-value" id="cartAmount"></dd>
                                         </div>
                                     </dl>
-                                    <div class="mt-4">
-                                        <h3 class="text-lg font-semibold text-gray-900 mb-2">Cart Items</h3>
-                                        <div class="space-y-3" id="cart-items">
+                                    <div class="cart-items-section">
+                                        <h3 class="cart-items-heading">Cart Items</h3>
+                                        <div class="cart-items-list" id="cart-items">
                                         </div>
                                     </div>
                                 </div>
-                                <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
-                                    <button
-                                        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150 ease-in-out"
-                                        id="checkoutBtn">
+                                <div class="cart-footer">
+                                    <button class="checkout-button" id="checkoutBtn">
                                         Proceed to Checkout
                                     </button>
                                 </div>
                             </div>
                         </div>
                     </div>
-                    <div class="step-container" id="step-payment">
-                        <div>
-                            <h2 class="text-2xl font-bold text-gray-900 mb-4">Payment</h2>
-                            <div class="bg-white shadow-xl rounded-lg overflow-hidden">
-                                <div class="px-6 py-4">
-
-
-
-
-                                    <div class="bg-gray-50 rounded-lg p-4 mb-4" id="billingForm">
+                    <div class="payment-step-container" id="step-payment">
+                        <div class="payment-wrapper">
+                            <h2 class="section-heading">Payment</h2>
+                            <div class="payment-card">
+                                <div class="payment-content">
+                                    <div class="billing-form-container" id="billingForm">
                                     </div>
                                 </div>
-                                <div class="px-6 py-4 bg-gray-50 border-t border-gray-200">
-                                    <button
-                                        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-lg font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition duration-150 ease-in-out"
-                                        id="pay-button">
-                                        <span class="flex items-center">
-                                            <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden" fill="none"
-                                                id="pay-spinner" viewBox="0 0 24 24">
-                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
-                                                    stroke-width="4"></circle>
-                                                <path class="opacity-75"
+                                <div class="payment-footer">
+                                    <button class="pay-button" id="pay-button">
+                                        <span class="pay-button-content">
+                                            <svg class="payment-spinner hidden" id="pay-spinner" fill="none" viewBox="0 0 24 24">
+                                                <circle class="spinner-track" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                <path class="spinner-fill"
                                                     d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                                                     fill="currentColor">
                                                 </path>
                                             </svg>
-                                            <span id="pay-button-text">Pay Now</span>
+                                            <span class="pay-button-text" id="pay-button-text">Pay Now</span>
                                         </span>
                                     </button>
                                 </div>
@@ -152,7 +144,8 @@
             const errorOutput = document.getElementById("errors-output");
 
             const showStep = (stepId) => {
-                document.querySelectorAll('.step-container').forEach(container => {
+                // Remove active class from both cart and payment containers
+                document.querySelectorAll('.cart-step-container, .payment-step-container').forEach(container => {
                     container.classList.remove('active');
                 });
 
@@ -203,7 +196,7 @@
                     if (cart.lineItems && cart.lineItems.length > 0) {
                         cart.lineItems.forEach(item => {
                             const itemElement = document.createElement("div");
-                            itemElement.className = "flex justify-between items-center p-3 border border-gray-200 rounded-lg";
+                            itemElement.className = "cart-item";
 
                             const itemPrice = item.price.value.centAmount / 100;
                             const formattedPrice = new Intl.NumberFormat(undefined, {
@@ -219,13 +212,13 @@
                             }
 
                             itemElement.innerHTML = `
-                            <div>
-                                <h4 class="font-semibold text-gray-900">${itemName}</h4>
-                                <p class="text-sm text-gray-600">Quantity: ${item.quantity}</p>
+                            <div class="cart-item-header">
+                                <h4 class="cart-item-name">${itemName}</h4>
+                                <p class="cart-item-price">${formattedPrice}</p>
                             </div>
-                            <div class="text-right">
-                                <p class="font-semibold text-gray-900">${formattedPrice}</p>
-                                <p class="text-sm text-gray-600">Total: ${new Intl.NumberFormat(undefined, {
+                            <div class="cart-item-details">
+                                <p class="cart-item-quantity">Quantity: ${item.quantity}</p>
+                                <p class="cart-item-total">Total: ${new Intl.NumberFormat(undefined, {
                                 style: 'currency',
                                 currency: item.price.value.currencyCode
                             }).format(itemPrice * item.quantity)
@@ -237,7 +230,7 @@
                         });
                     } else {
                         cartItemsContainer.innerHTML = `
-                        <p class="text-gray-500 italic">Your cart is empty</p>
+                        <p class="empty-cart-message">Your cart is empty</p>
                     `;
                     }
 
@@ -356,13 +349,13 @@
                             }
 
                             const productCard = document.createElement("div");
-                            productCard.className = "bg-white rounded-lg shadow-md overflow-hidden";
+                            productCard.className = "product-card";
 
                             const cardContent = document.createElement("div");
-                            cardContent.className = "p-4";
+                            cardContent.className = "product-card-content";
 
                             const imageContainer = document.createElement("div");
-                            imageContainer.className = "flex justify-center";
+                            imageContainer.className = "product-image-container";
 
                             let imageUrl = '/vite.svg';
                             if (masterVariant.images && masterVariant.images.length > 0) {
@@ -372,25 +365,25 @@
                             const image = document.createElement("img");
                             image.src = imageUrl;
                             image.alt = name;
-                            image.className = "h-48 object-contain";
+                            image.className = "product-image";
                             imageContainer.appendChild(image);
 
                             const title = document.createElement("h3");
-                            title.className = "mt-4 text-lg font-semibold text-gray-900";
+                            title.className = "product-title";
                             title.textContent = name;
 
                             const priceContainer = document.createElement("p");
-                            priceContainer.className = "mt-2 text-gray-600";
+                            priceContainer.className = "product-description";
 
                             if (displayOriginalPrice) {
                                 const originalPrice = document.createElement("span");
-                                originalPrice.className = "line-through text-gray-500";
+                                originalPrice.className = "price-strikethrough";
                                 originalPrice.textContent = new Intl.NumberFormat(undefined, {
                                     style: 'currency', currency
                                 }).format(displayOriginalPrice);
 
                                 const discountedPrice = document.createElement("span");
-                                discountedPrice.className = "font-bold text-red-600 ml-2";
+                                discountedPrice.className = "discounted-price";
                                 discountedPrice.textContent = new Intl.NumberFormat(undefined, {
                                     style: 'currency', currency
                                 }).format(displayPrice);
@@ -405,7 +398,7 @@
 
                             const addButton = document.createElement("button");
                             addButton.type = "button";
-                            addButton.className = "mt-4 w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 transition duration-150 ease-in-out add-to-cart-btn";
+                            addButton.className = "add-to-cart-btn";
                             addButton.textContent = "Add to Cart";
                             addButton.setAttribute("data-product-id", product.id);
                             addButton.setAttribute("data-variant-id", masterVariant.id.toString());
@@ -430,7 +423,7 @@
                         console.log("All product cards created and added to the grid");
                     } else {
                         productsGrid.innerHTML = `
-                        <div class="col-span-full text-center text-gray-500 py-8">
+                        <div class="no-products-message">
                             <p>No products found</p>
                         </div>
                     `;
@@ -439,7 +432,7 @@
                 } catch (error) {
                     console.error("Error loading products:", error);
                     productsGrid.innerHTML = `
-                    <div class="col-span-full text-center text-red-500 py-8">
+                    <div class="error-message">
                         <p>Failed to load products</p>
                     </div>
                 `;
@@ -551,10 +544,10 @@
                                     if (isChecked) {
                                         shippingInput.value = billingInput.value;
                                         shippingInput.disabled = true;
-                                        shippingInput.classList.add('bg-gray-100');
+                                        shippingInput.classList.add('disabled-input');
                                     } else {
                                         shippingInput.disabled = false;
-                                        shippingInput.classList.remove('bg-gray-100');
+                                        shippingInput.classList.remove('disabled-input');
                                     }
                                 }
                             });
