@@ -1,4 +1,3 @@
-/* @import "tailwindcss"; */
 @import "../components/payment-methods/card/card.module.scss";
 
 .hidden {
