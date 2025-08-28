@@ -7,6 +7,7 @@ import type {
 	PaymentResult,
 } from "../payment-enabler/payment-enabler";
 import type { BaseOptions } from "../payment-enabler/cybersource-payment-enabler.ts";
+import commonStyles from '../style/style.module.scss';
 
 export abstract class CybersourceBaseComponentBuilder implements PaymentComponentBuilder {
 	public componentHasSubmit = true;
@@ -124,9 +125,9 @@ export abstract class DefaultCybersourceComponent implements PaymentComponent {
 		const loadingElement = document.querySelector(selector);
 		if (loadingElement && loadingElement.classList) {
 			if (show) {
-				loadingElement.classList.remove("hidden");
+				loadingElement.classList.remove(commonStyles.hidden);
 			} else {
-				loadingElement.classList.add("hidden");
+				loadingElement.classList.add(commonStyles.hidden);
 			}
 		}
 		this.isLoading = show;

@@ -10,6 +10,7 @@ import {
 import type { CybersourcePayment } from "../../../cybersource-payment-s-d-k.ts";
 import { getCardFormTemplate } from "./card-template";
 import { getShimmerTemplate, getErrorTemplate } from "../../shimmer-template";
+import styles from './card.module.scss';
 
 interface CardDetection {
 	card?: Array<{
@@ -106,10 +107,10 @@ export class Card extends DefaultCybersourceComponent {
 		}
 
 		container.innerHTML = `
-			<div id="loading-state" class="hidden">
+			<div id="loading-state" class="${styles.hidden}">
 				${getShimmerTemplate()}
 			</div>
-			<div id="error-state" class="hidden"></div>
+			<div id="error-state" class="${styles.hidden}"></div>
 			<div id="card-form-container">
 				${getCardFormTemplate()}
 			</div>
@@ -275,7 +276,7 @@ export class Card extends DefaultCybersourceComponent {
 			if (expMonthField) {
 				expMonthField.addEventListener("change", () => {
 					if (expMonthField.value) {
-						expMonthField.classList.remove("error");
+						expMonthField.classList.remove(styles.error);
 					}
 				});
 			}
@@ -283,7 +284,7 @@ export class Card extends DefaultCybersourceComponent {
 			if (expYearField) {
 				expYearField.addEventListener("change", () => {
 					if (expYearField.value) {
-						expYearField.classList.remove("error");
+						expYearField.classList.remove(styles.error);
 					}
 				});
 			}
@@ -292,7 +293,7 @@ export class Card extends DefaultCybersourceComponent {
 			if (cardholderNameField) {
 				cardholderNameField.addEventListener("input", () => {
 					if (cardholderNameField.value) {
-						cardholderNameField.classList.remove("error");
+						cardholderNameField.classList.remove(styles.error);
 					}
 				});
 			}
@@ -437,21 +438,21 @@ export class Card extends DefaultCybersourceComponent {
 		fields.forEach((fieldId) => {
 			const field = document.querySelector(`#${fieldId}`) as HTMLInputElement | HTMLSelectElement;
 			if (field && !field.value) {
-				field.classList.add("error");
+				field.classList.add(styles.error);
 			}
 		});
 
 		if (!this.flexFieldsValid.number) {
 			const numberContainer = document.querySelector("#number-container");
 			if (numberContainer) {
-				numberContainer.classList.add("error");
+				numberContainer.classList.add(styles.error);
 			}
 		}
 
 		if (!this.flexFieldsValid.securityCode) {
 			const securityCodeContainer = document.querySelector("#securityCode-container");
 			if (securityCodeContainer) {
-				securityCodeContainer.classList.add("error");
+				securityCodeContainer.classList.add(styles.error);
 			}
 		}
 	}
@@ -485,7 +486,7 @@ export class Card extends DefaultCybersourceComponent {
 			this.cardBrand = "";
 			
 			if (cardBrandIcon) {
-				cardBrandIcon.className = "card-brand-icon hidden";
+				cardBrandIcon.className = `${styles['card-brand-icon']} ${styles.hidden}`;
 			}
 			if (securityCodeLabel) {
 				securityCodeLabel.textContent = "CVV *";
@@ -498,7 +499,7 @@ export class Card extends DefaultCybersourceComponent {
 		
 		if (cardBrandIcon) {
 			const brandClass = this.mapCardBrandToClass(detectedCard.name);
-			cardBrandIcon.className = `card-brand-icon ${brandClass}`;
+			cardBrandIcon.className = `${styles['card-brand-icon']} ${brandClass}`;
 		}
 
 		if (securityCodeLabel) {
@@ -553,9 +554,9 @@ export class Card extends DefaultCybersourceComponent {
 		const securityCodeLabel = document.querySelector("#security-code-label");
 		if (securityCodeLabel) {
 			if (highlight) {
-				securityCodeLabel.classList.add("highlighted");
+				securityCodeLabel.classList.add(styles.highlighted);
 			} else {
-				securityCodeLabel.classList.remove("highlighted");
+				securityCodeLabel.classList.remove(styles.highlighted);
 			}
 		}
 	}
@@ -563,14 +564,14 @@ export class Card extends DefaultCybersourceComponent {
 	private hideFormContainer() {
 		const formContainer = document.querySelector("#card-form-container");
 		if (formContainer && formContainer.classList) {
-			formContainer.classList.add("hidden");
+			formContainer.classList.add(styles.hidden);
 		}
 	}
 
 	private showFormContainer() {
 		const formContainer = document.querySelector("#card-form-container");
 		if (formContainer && formContainer.classList) {
-			formContainer.classList.remove("hidden");
+			formContainer.classList.remove(styles.hidden);
 		}
 	}
 
@@ -592,7 +593,7 @@ export class Card extends DefaultCybersourceComponent {
 			
 			errorContainer.innerHTML = getErrorTemplate(errorMessage);
 			if (errorContainer.classList) {
-				errorContainer.classList.remove("hidden");
+				errorContainer.classList.remove(styles.hidden);
 			}
 		}
 	}
