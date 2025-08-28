@@ -425,7 +425,9 @@ describe('Card', () => {
 
       (card as any).handleCardDetection(cardData);
 
-      expect(mockCardBrandIcon.className).toBe('card-brand-icon visa');
+      // CSS modules generate hashed class names, so check if it contains the expected classes
+      expect(mockCardBrandIcon.className).toContain('card-brand-icon');
+      expect(mockCardBrandIcon.className).toContain('visa');
       expect(mockSecurityCodeLabel.textContent).toBe('CVV *');
     });
 
