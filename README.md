@@ -12,12 +12,70 @@ This repository provides a [connect](https://docs.commercetools.com/connect) cyb
 
 ## Prerequisite
 
-#### 1. commercetools composable commerce API client
+#### 1. CyberSource Account Setup
+
+Before integrating with CyberSource, you need to set up your merchant account and obtain the necessary API credentials.
+
+##### Creating a CyberSource Account
+
+1. **Sign up for a CyberSource account**:
+   - For testing: Visit [CyberSource Test Account](https://developer.cybersource.com/hello-world/sandbox.html) to create a sandbox account
+   - For production: Contact CyberSource sales at https://www.cybersource.com/contact-us/
+
+2. **Access the CyberSource Business Center**:
+   - Test Environment: https://businesscentertest.cybersource.com
+   - Production Environment: https://businesscenter.cybersource.com
+   - Log in with your merchant credentials
+
+##### Obtaining API Credentials
+
+To integrate with CyberSource REST APIs, you need to obtain the following credentials:
+
+1. **Navigate to Payment Configuration**:
+   - In the Business Center, go to **Payment Configuration** → **Key Management**
+   - Click on **+ Generate Key** to create new API credentials
+
+2. **Generate REST API Credentials**:
+   - Select **REST - Shared Secret** as the key type
+   - Click **Generate Key**
+   - You will receive:
+     - **Key ID** (CYBERSOURCE_KEY_ID): A unique identifier for your API key
+     - **Shared Secret** (CYBERSOURCE_SECRET_KEY): Your secret key for authentication
+   - **Important**: Save the Shared Secret immediately as it won't be shown again
+
+3. **Locate Your Merchant ID**:
+   - Your **Merchant ID** (CYBERSOURCE_MERCHANT_ID) is displayed in the Business Center header
+   - It's also available under **Account Management** → **Account Information**
+
+##### Environment Configuration
+
+CyberSource provides two environments:
+
+- **Test Environment** (`CYBERSOURCE_ENVIRONMENT=test`):
+  - Use for development and testing
+  - Test card numbers are available in [CyberSource Test Cards Documentation](https://developer.cybersource.com/docs/cybs/en-us/payments/developer/all/rest/payments/payments-intro/test-cc-numbers.html)
+  - No real transactions are processed
+
+- **Production Environment** (`CYBERSOURCE_ENVIRONMENT=production`):
+  - Use for live transactions
+  - Requires a production CyberSource account
+  - Real payment processing occurs
+
+##### Required Credentials Summary
+
+After setup, you should have the following credentials:
+- `CYBERSOURCE_MERCHANT_ID`: Your merchant account identifier
+- `CYBERSOURCE_KEY_ID`: The API Key ID from Key Management
+- `CYBERSOURCE_SECRET_KEY`: The Shared Secret from Key Management
+- `CYBERSOURCE_ENVIRONMENT`: Either "test" or "production"
+- `CYBERSOURCE_TARGET_ORIGIN`: Your checkout page domain(s)
+
+#### 2. commercetools composable commerce API client
 
 Users are expected to create API client responsible for payment management in composable commerce project. Details of the API client are taken as input as environment variables/ configuration for connect such as `CTP_PROJECT_KEY` , `CTP_CLIENT_ID`, `CTP_CLIENT_SECRET`. For details, please read [Deployment Configuration](./README.md#deployment-configuration).
 In addition, please make sure the API client should have enough scope to be able to manage payment. For details, please refer to [Running Application](./processor/README.md#running-application)
 
-#### 2. various URLs from commercetools composable commerce
+#### 3. various URLs from commercetools composable commerce
 
 Various URLs from commercetools platform are required to be configured so that the connect application can handle session and authentication process for endpoints.
 Their values are taken as input as environment variables/ configuration for connect with variable names `CTP_API_URL`, `CTP_AUTH_URL` and `CTP_SESSION_URL`.
