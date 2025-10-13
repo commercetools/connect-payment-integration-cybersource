@@ -79,6 +79,9 @@ deployAs:
   - name: processor
     applicationType: service
     endpoint: /
+    scripts:
+      postDeploy: npm install && npm run connector:post-deploy
+      preUndeploy: npm install && npm run connector:pre-undeploy
     configuration:
       standardConfiguration:
         - key: CTP_PROJECT_KEY
@@ -109,14 +112,28 @@ deployAs:
           default: https://mc-api.europe-west1.gcp.commercetools.com
         - key: CYBERSOURCE_MERCHANT_ID
           description: Cybersource merchant ID
-          required: true  
+          required: true
+        - key: CYBERSOURCE_MERCHANT_WEBHOOKS_HEALTH_CHECK
+          description: Cybersource Webhooks Health Check
+          required: false
+        - key: CYBERSOURCE_MERCHANT_WEBHOOKS_URL
+          description: Cybersource Webhooks Health Check
+          required: false
         - key: CYBERSOURCE_TARGET_ORIGIN
           description: Cybersource target origin
-          required: true  
+          required: true
         - key: CYBERSOURCE_ENVIRONMENT
           description: Cybersource environment
           required: true
           default: test
+        - key: ALLOWED_CARD_NETWORKS
+          description: Comma-separated list of allowed card networks
+          required: false
+          default: VISA,MASTERCARD,AMEX
+        - key: ALLOWED_PAYMENT_TYPES
+          description: Comma-separated list of allowed payment types
+          required: false
+          default: PANENTRY,CLICKTOPAY,GOOGLEPAY,APPLEPAY
       securedConfiguration:
         - key: CTP_CLIENT_SECRET
           description: commercetools client secret
@@ -140,10 +157,14 @@ Here you can see the details about various variables in configuration
 - `CTP_JWKS_URL`: The URL which provides JSON Web Key Set. Default value is `https://mc-api.europe-west1.gcp.commercetools.com/.well-known/jwks.json`
 - `CTP_JWT_ISSUER`: The issuer inside JSON Web Token which is required in JWT validation process. Default value is `https://mc-api.europe-west1.gcp.commercetools.com`
 - `CYBERSOURCE_MERCHANT_ID`: The merchant ID given by CyberSource platform which represents an unique identifier of a CyberSource account per merchant.
-- `CYBERSOURCE_KEY_ID`: The API Key ID given by CyberSource plaform. It is used for authentication in CyberSource API.
-- `CYBERSOURCE_SECRET_KEY`: The Secret Key given by CyberSource plaform. It is used for authentication in CyberSource API.
-- `CYBERSOURCE_ENVIRONMENT`: The environment used by the CyberSource account. It can be either TEST or LIVE.
+- `CYBERSOURCE_MERCHANT_WEBHOOKS_HEALTH_CHECK`: Optional URL for CyberSource webhooks health check endpoint.
+- `CYBERSOURCE_MERCHANT_WEBHOOKS_URL`: Optional URL for CyberSource webhooks configuration.
+- `CYBERSOURCE_KEY_ID`: The API Key ID given by CyberSource platform. It is used for authentication in CyberSource API.
+- `CYBERSOURCE_SECRET_KEY`: The Secret Key given by CyberSource platform. It is used for authentication in CyberSource API.
+- `CYBERSOURCE_ENVIRONMENT`: The environment used by the CyberSource account. It can be either TEST or LIVE. Default value is `test`.
 - `CYBERSOURCE_TARGET_ORIGIN`: The hostname of the merchant checkout page which is used to render CyberSource UI component. e.g. `www.my-checkout-page.com`.
+- `ALLOWED_CARD_NETWORKS`: Optional comma-separated list of allowed card networks (e.g., VISA,MASTERCARD,AMEX). Default value is `VISA,MASTERCARD,AMEX`.
+- `ALLOWED_PAYMENT_TYPES`: Optional comma-separated list of allowed payment types (e.g., PANENTRY,CLICKTOPAY,GOOGLEPAY,APPLEPAY). Default value is `PANENTRY,CLICKTOPAY,GOOGLEPAY,APPLEPAY`.
 
 ## Development
 
@@ -175,28 +196,46 @@ This command would start 3 required services, necessary for development
 
 #### 3. HTTPS Testing Setup
 
-For testing purposes, you'll need HTTPS endpoints. We recommend using srv.us, a free and open-source solution to expose your local server through HTTPS.
+For testing purposes, you'll need HTTPS endpoints. You can use either srv.us (free and open-source) or ngrok to expose your local servers through HTTPS.
 
-##### Setting up srv.us
+##### Option 1: Using srv.us (Recommended)
+
+srv.us is a free and open-source solution. For full documentation, visit https://docs.srv.us/
 
 1. Generate an SSH key if you don't have one:
 ```bash
 ssh-keygen -t ed25519
 ```
 
-2. Create an HTTPS tunnel to your local server:
+2. Create HTTPS tunnels for both enabler and processor:
 ```bash
-ssh srv.us -R 1:localhost:3000
+ssh srv.us -R 1:localhost:3000 -R 2:localhost:8080
 ```
 
-This will provide you with a public HTTPS URL that you can use for testing. The URL will be displayed in the terminal output, looking something like:
-```
-1: https://[unique-identifier].srv.us/, https://[username].gh.srv.us/
-```
+This will provide you with public HTTPS URLs for both services:
+- Port 1 (3000): Enabler - `https://[unique-identifier].srv.us/`
+- Port 2 (8080): Processor - `https://[unique-identifier]-2.srv.us/`
 
 3. To keep the tunnel running in case of disconnections, you can use:
 ```bash
-until ssh srv.us -R 1:localhost:3000; do echo Restarting…; done
+until ssh srv.us -R 1:localhost:3000 -R 2:localhost:8080; do echo Restarting…; done
 ```
 
-4. Update your vite.config.ts with the provided host URL from srv.us in the allowedHosts configuration.
+##### Option 2: Using ngrok
+
+If you prefer ngrok, you can install it and create tunnels:
+
+1. Install ngrok from https://ngrok.com/download
+
+2. For a single service:
+```bash
+ngrok http 3000
+```
+
+3. For multiple services, you'll need to use ngrok's configuration file or run multiple instances.
+
+##### Configuration
+
+After setting up your HTTPS tunnels, update your configuration files:
+- Update your vite.config.ts with the provided host URL in the allowedHosts configuration
+- Update the VITE_PROCESSOR_URL in the enabler's .env file with the processor's HTTPS URL
